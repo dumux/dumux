@@ -36,26 +36,71 @@
 #include <dumux/experimental/timestepping/multistagemethods.hh>
 #include <dumux/experimental/timestepping/multistagetimestepper.hh>
 
+#include <test/experimental/timestepping/implicitsolvecheck.hh>
+
 #include "properties.hh"
 
 namespace Dumux {
 
 /*!
+ * \brief Newton's method recording the largest relative difference between the residual assembled
+ *        without and with the Jacobian, at the solution each solve starts from and at a perturbed solution
+ * \note The residual is assembled before the Jacobian.
+ */
+template<class Assembler, class LinearSolver>
+class ResidualConsistencyCheckingNewton : public NewtonSolver<Assembler, LinearSolver>
+{
+    using ParentType = NewtonSolver<Assembler, LinearSolver>;
+    using Scalar = typename Assembler::Scalar;
+public:
+    using ParentType::ParentType;
+    using typename ParentType::Variables;
+
+    bool apply(Variables& x) override
+    {
+        compare_(x);
+
+        auto perturbed = x;
+        for (std::size_t i = 0; i < perturbed.size(); ++i)
+            for (std::size_t j = 0; j < perturbed[i].size(); ++j)
+                perturbed[i][j] *= 1.0 + 1e-4*(static_cast<Scalar>(i % 7) - 3.0);
+        compare_(perturbed);
+        this->assembler().updateGridVariables(x);
+
+        return ParentType::apply(x);
+    }
+
+    Scalar maxRelativeDifference() const
+    { return maxRelDiff_; }
+
+private:
+    void compare_(const Variables& sol)
+    {
+        auto& assembler = this->assembler();
+        assembler.updateGridVariables(sol);
+        assembler.assembleResidual(sol);
+        auto difference = assembler.residual();
+        assembler.assembleJacobianAndResidual(sol);
+        difference -= assembler.residual();
+        maxRelDiff_ = std::max(maxRelDiff_, difference.two_norm()/assembler.residual().two_norm());
+    }
+
+    Scalar maxRelDiff_ = 0.0;
+};
+
+/*!
  * \brief Largest relative difference between the residual assembled without and with the Jacobian over the
  *        stages of a step, at the beginning of each stage and at a perturbed solution
- * \note In each stage, the residual is assembled before the Jacobian.
  */
 template<class TypeTag>
 auto residualAssemblyDifference(std::shared_ptr<const GetPropType<TypeTag, Properties::GridGeometry>> gridGeometry,
                                 const GetPropType<TypeTag, Properties::SolutionVector>& initialSolution,
-                                GetPropType<TypeTag, Properties::Scalar> dt,
-                                bool autonomousSpatialOperator)
+                                GetPropType<TypeTag, Properties::Scalar> dt)
 {
     using Scalar = GetPropType<TypeTag, Properties::Scalar>;
     using GridGeometry = GetPropType<TypeTag, Properties::GridGeometry>;
     using Problem = GetPropType<TypeTag, Properties::Problem>;
     using GridVariables = GetPropType<TypeTag, Properties::GridVariables>;
-    using SolutionVector = GetPropType<TypeTag, Properties::SolutionVector>;
 
     auto problem = std::make_shared<Problem>(gridGeometry);
     auto x = initialSolution;
@@ -66,40 +111,17 @@ auto residualAssemblyDifference(std::shared_ptr<const GetPropType<TypeTag, Prope
     const auto method = std::make_shared<Experimental::MultiStage::DIRKThirdOrderAlexander<Scalar>>();
     using Assembler = Experimental::MultiStageFVAssembler<TypeTag, DiffMethod::numeric>;
     auto assembler = std::make_shared<Assembler>(problem, gridGeometry, gridVariables, method, xOld);
-    assembler->setAutonomousSpatialOperator(autonomousSpatialOperator);
 
     using LinearSolver = ILUBiCGSTABIstlSolver<LinearSolverTraits<GridGeometry>,
                                                LinearAlgebraTraitsFromAssembler<Assembler>>;
     auto linearSolver = std::make_shared<LinearSolver>(gridGeometry->gridView(), gridGeometry->dofMapper());
-    NewtonSolver<Assembler, LinearSolver> nonLinearSolver(assembler, linearSolver);
+    using Newton = ResidualConsistencyCheckingNewton<Assembler, LinearSolver>;
+    auto nonLinearSolver = std::make_shared<Newton>(assembler, linearSolver);
 
-    Scalar maxRelDiff = 0.0;
-    const auto compare = [&](const SolutionVector& sol)
-    {
-        assembler->updateGridVariables(sol);
-        assembler->assembleResidual(sol);
-        auto difference = assembler->residual();
-        assembler->assembleJacobianAndResidual(sol);
-        difference -= assembler->residual();
-        maxRelDiff = std::max(maxRelDiff, difference.two_norm()/assembler->residual().two_norm());
-    };
+    Experimental::MultiStageTimeStepper<Newton> timeStepper(nonLinearSolver, method);
+    timeStepper.step(x, 0.0, dt);
 
-    for (std::size_t stageIdx = 1; stageIdx <= method->numStages(); ++stageIdx)
-    {
-        assembler->prepareStage(x, std::make_shared<Experimental::MultiStageParams<Scalar>>(*method, stageIdx, 0.0, dt));
-        compare(x);
-
-        auto perturbed = x;
-        for (std::size_t i = 0; i < perturbed.size(); ++i)
-            for (std::size_t j = 0; j < perturbed[i].size(); ++j)
-                perturbed[i][j] *= 1.0 + 1e-4*(static_cast<Scalar>(i % 7) - 3.0);
-        compare(perturbed);
-        assembler->updateGridVariables(x);
-
-        nonLinearSolver.solve(x);
-    }
-
-    return maxRelDiff;
+    return nonLinearSolver->maxRelativeDifference();
 }
 
 } // end namespace Dumux
@@ -158,15 +180,10 @@ int main(int argc, char** argv)
         problem->applyInitialSolution(x);
     auto xOld = x;
 
-    for (const bool autonomousSpatialOperator : {false, true})
-    {
-        const auto relDiff = residualAssemblyDifference<TypeTag>(gridGeometry, x, dt, autonomousSpatialOperator);
-        std::cout << "Residual assembled without and with the Jacobian"
-                  << (autonomousSpatialOperator ? " (autonomous spatial operator)" : "")
-                  << ": relative difference " << relDiff << std::endl;
-        if (!(relDiff < 1e-12))
-            DUNE_THROW(Dune::Exception, "The residual assembled without the Jacobian differs from the one assembled with it");
-    }
+    const auto relDiff = residualAssemblyDifference<TypeTag>(gridGeometry, x, dt);
+    std::cout << "Residual assembled without and with the Jacobian: relative difference " << relDiff << std::endl;
+    if (!(relDiff < 1e-12))
+        DUNE_THROW(Dune::Exception, "The residual assembled without the Jacobian differs from the one assembled with it");
 
     // the grid variables
     using GridVariables = GetPropType<TypeTag, Properties::GridVariables>;
@@ -201,6 +218,13 @@ int main(int argc, char** argv)
 
     using TimeStepper = Experimental::MultiStageTimeStepper<NewtonSolver>;
     TimeStepper timeStepper(nonLinearSolver, timeSteppingMethod);
+
+    const auto numConstrained = Test::checkImplicitSolveContract(
+        *assembler, x, timeLoop->time(), 1.0/timeLoop->timeStepSize(), 1.0
+    );
+    if constexpr (GridGeometry::discMethod == DiscretizationMethods::box)
+        if (numConstrained == 0)
+            DUNE_THROW(Dune::Exception, "Expected Dirichlet constraints in the implicit solve contract check");
 
     // time loop
     timeLoop->start(); do

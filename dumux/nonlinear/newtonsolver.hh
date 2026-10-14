@@ -13,6 +13,7 @@
 #ifndef DUMUX_NEWTON_SOLVER_HH
 #define DUMUX_NEWTON_SOLVER_HH
 
+#include <array>
 #include <cmath>
 #include <memory>
 #include <iostream>
@@ -89,9 +90,9 @@ concept LinearSolverWithReusableMatrix = requires(LinearSolver& s, Matrix& A, Ve
     s.solve(x, b);
 };
 
-//! an assembler that provides the weights of the storage and the spatial terms of the current stage
+//! an assembler that provides the weights of the operators of the current implicit solve of a time integration method
 template<class Assembler>
-concept AssemblerWithStageWeights = requires(const Assembler& a) { a.currentStageWeights(); };
+concept AssemblerWithOperatorWeights = requires(const Assembler& a) { a.currentOperatorWeights(); };
 
 // helpers to implement max relative shift
 template<class C> using dynamicIndexAccess = decltype(std::declval<C>()[0]);
@@ -209,7 +210,7 @@ private:
 
     static constexpr bool linearSolverCanReuseMatrix
         = Detail::Newton::LinearSolverWithReusableMatrix<LinearSolver, JacobianMatrix, ResidualVector>;
-    static constexpr bool assemblerHasStageWeights = Detail::Newton::AssemblerWithStageWeights<Assembler>;
+    static constexpr bool assemblerHasOperatorWeights = Detail::Newton::AssemblerWithOperatorWeights<Assembler>;
 
     // enable models with primary variable switch
     // TODO: Always use ParentType::Variables once we require assemblers to export variables
@@ -438,8 +439,8 @@ public:
             resizeDistanceFromLastLinearization_(initSol, distanceFromLastLinearization_);
         }
 
-        // without stage weights, a change of the time step size cannot be detected
-        if constexpr (!assemblerHasStageWeights)
+        // without operator weights, a change of the time step size cannot be detected
+        if constexpr (!assemblerHasOperatorWeights)
             reusableJacobian_ = false;
     }
 
@@ -492,7 +493,7 @@ public:
      */
     virtual void assembleLinearSystem(const Variables& vars)
     {
-        if (enableJacobianReuse_ && reusableJacobian_ && jacobianWeights_ == currentStageWeights_())
+        if (enableJacobianReuse_ && reusableJacobian_ && jacobianWeights_ == currentOperatorWeights_())
         {
             if constexpr (!assemblerExportsVariables)
                 this->assembler().assembleResidual(Backend::dofs(vars));
@@ -512,7 +513,7 @@ public:
         if (enableJacobianReuse_)
         {
             reusableJacobian_ = true;
-            jacobianWeights_ = currentStageWeights_();
+            jacobianWeights_ = currentOperatorWeights_();
             jacobianAssembledInThisIteration_ = true;
             linearSolverHasJacobian_ = false;
             ++numJacobianAssemblies_;
@@ -930,7 +931,7 @@ public:
     /*!
      * \brief Assemble the Jacobian matrix in the next iteration instead of reusing a kept one
      * \note Needed with Newton.EnableJacobianReuse after changes of the Jacobian matrix
-     *       other than through the solution and the stage weights,
+     *       other than through the solution and the operator weights,
      *       e.g. after a grid adaption or after setLinearSystem() of the assembler.
      */
     void invalidateJacobian()
@@ -1201,13 +1202,16 @@ private:
         this->assembler().assembleJacobianAndResidual(vars);
     }
 
-    //! the weights of the storage and the spatial terms the Jacobian is assembled with
-    std::pair<Scalar, Scalar> currentStageWeights_() const
+    //! the weights of the inertia, storage and spatial operators the Jacobian is assembled with
+    std::array<Scalar, 3> currentOperatorWeights_() const
     {
-        if constexpr (assemblerHasStageWeights)
-            return this->assembler().currentStageWeights();
+        if constexpr (assemblerHasOperatorWeights)
+        {
+            const auto& weights = this->assembler().currentOperatorWeights();
+            return {weights.inertia, weights.storage, weights.spatial};
+        }
         else
-            return {1.0, 1.0};
+            return {1.0, 1.0, 1.0};
     }
 
     /*!
@@ -1460,7 +1464,7 @@ private:
     bool reusableJacobian_ = false;
     bool jacobianAssembledInThisIteration_ = false;
     bool linearSolverHasJacobian_ = false;
-    std::pair<Scalar, Scalar> jacobianWeights_ = {0.0, 0.0};
+    std::array<Scalar, 3> jacobianWeights_ = {0.0, 0.0, 0.0};
 
     // statistics for the optional report
     std::size_t totalWastedIter_ = 0; //! Newton steps in solves that didn't converge

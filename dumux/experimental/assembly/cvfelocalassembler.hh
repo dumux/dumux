@@ -41,6 +41,7 @@
 #include <dumux/assembly/cvfevolvarsdeflectionpolicy_.hh>
 
 #include <dumux/common/deprecated.hh>
+#include <dumux/experimental/timestepping/implicitsolve.hh>
 
 namespace Dumux::Experimental {
 
@@ -84,9 +85,9 @@ public:
      * \brief Computes the derivatives with respect to the given element and adds them
      *        to the global matrix. The element residual is written into the right hand side.
      */
-    template <class ResidualVector, class StageParams, class PartialReassembler = DefaultPartialReassembler, class CouplingFunction = Noop>
+    template <class ResidualVector, class Scalar, class PartialReassembler = DefaultPartialReassembler, class CouplingFunction = Noop>
     void assembleJacobianAndResidual(JacobianMatrix& jac, ResidualVector& res, GridVariables& gridVariables,
-                                     const StageParams& stageParams, ResidualVector& temporal, ResidualVector& spatial,
+                                     const OperatorWeights<Scalar>& weights,
                                      ResidualVector& constrainedDofs,
                                      const PartialReassembler* partialReassembler = nullptr,
                                      const CouplingFunction& maybeAssembleCouplingBlocks = noop)
@@ -94,11 +95,13 @@ public:
         this->asImp_().bindLocalViews();
         const auto eIdxGlobal = Dumux::gridDiscretization(this->asImp_().problem()).elementMapper().index(this->element());
 
-        const auto origResidual = addStageResidual_(res, stageParams, temporal, spatial);
+        const bool skipSpatial = (weights.spatial == 0.0);
+        const bool skipStorage = (weights.storage == 0.0);
 
-        const auto k = stageParams.size()-1;
-        this->localResidual().spatialWeight(stageParams.spatialWeight(k), stageParams.skipSpatial(k));
-        this->localResidual().temporalWeight(stageParams.temporalWeight(k), stageParams.skipTemporal(k));
+        const auto origResidual = addWeightedResidual_(res, weights);
+
+        this->localResidual().spatialWeight(weights.spatial, skipSpatial);
+        this->localResidual().temporalWeight(weights.storage, skipStorage);
 
         if (partialReassembler && partialReassembler->elementColor(eIdxGlobal) == EntityColor::green)
         {
@@ -208,16 +211,14 @@ public:
     }
 
     /*!
-     * \brief Assembles the residual of the current stage without the Jacobian
-     *        and accumulates the current stage's temporal and spatial operator evaluations
+     * \brief Assembles the residual of an implicit solve of a time integration method without the Jacobian
      */
-    template <class ResidualVector, class StageParams>
-    void assembleResidual(ResidualVector& res, const StageParams& stageParams,
-                          ResidualVector& temporal, ResidualVector& spatial,
+    template <class ResidualVector, class Scalar>
+    void assembleResidual(ResidualVector& res, const OperatorWeights<Scalar>& weights,
                           ResidualVector& constrainedDofs)
     {
         this->asImp_().bindLocalViews();
-        addStageResidual_(res, stageParams, temporal, spatial);
+        addWeightedResidual_(res, weights);
 
         if (this->elementIsGhost())
             forEachGhostDof_([&](const auto dofIndex)
@@ -322,31 +323,28 @@ public:
     void maybeEvalAdditionalDomainDerivatives(Args&&...) {}
 
 private:
-    //! Add this element's operator evaluations to the current stage's evaluations and its stage residual to res
-    template<class ResidualVector, class StageParams>
-    ElementResidualVector addStageResidual_(ResidualVector& res, const StageParams& stageParams,
-                                            ResidualVector& temporal, ResidualVector& spatial)
+    //! Add this element's weighted residual of the implicit solve (without the contribution of known states) to res
+    template<class ResidualVector, class Scalar>
+    ElementResidualVector addWeightedResidual_(ResidualVector& res, const OperatorWeights<Scalar>& weights)
     {
-        this->localResidual().spatialWeight(1.0);
-        this->localResidual().temporalWeight(1.0);
-
-        const auto k = stageParams.size()-1;
-        const auto flux = this->evalLocalFluxAndSourceResidual(this->curElemVolVars());
-        const auto storage = this->localResidual().evalStorage(this->fvGeometry(), this->curElemVolVars());
-        ElementResidualVector stageResidual(flux.size());
-        stageResidual = 0.0;
-        for (const auto& scv : scvs(this->fvGeometry()))
+        ElementResidualVector origResidual(this->fvGeometry().numScv());
+        origResidual = 0.0;
+        if (weights.spatial != 0.0)
         {
-            spatial[scv.dofIndex()] += flux[scv.localDofIndex()];
-            temporal[scv.dofIndex()] += storage[scv.localDofIndex()];
-            if (!stageParams.skipSpatial(k))
-                stageResidual[scv.localDofIndex()] += flux[scv.localDofIndex()]*stageParams.spatialWeight(k);
-            if (!stageParams.skipTemporal(k))
-                stageResidual[scv.localDofIndex()] += storage[scv.localDofIndex()]*stageParams.temporalWeight(k);
-            res[scv.dofIndex()] += stageResidual[scv.localDofIndex()];
+            const auto flux = this->evalLocalFluxAndSourceResidual(this->curElemVolVars());
+            for (const auto& scv : scvs(this->fvGeometry()))
+                origResidual[scv.localDofIndex()] += flux[scv.localDofIndex()]*weights.spatial;
         }
+        if (weights.storage != 0.0)
+        {
+            const auto storage = this->localResidual().evalStorage(this->fvGeometry(), this->curElemVolVars());
+            for (const auto& scv : scvs(this->fvGeometry()))
+                origResidual[scv.localDofIndex()] += storage[scv.localDofIndex()]*weights.storage;
+        }
+        for (const auto& scv : scvs(this->fvGeometry()))
+            res[scv.dofIndex()] += origResidual[scv.localDofIndex()];
 
-        return stageResidual;
+        return origResidual;
     }
 
     //! Call f(dofIndex) for the dofs of this ghost element that are neither on interior nor on border entities

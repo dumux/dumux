@@ -182,6 +182,34 @@ SolutionVector solveImplicitEuler(std::shared_ptr<const GridGeometry> gridGeomet
     return x;
 }
 
+//! Newton's method recording the largest relative difference between the residual assembled without and with the Jacobian at the start of each solve
+class ResidualConsistencyCheckingNewton : public NewtonSolver<MultiStageAssembler, MultiStageLinearSolver>
+{
+    using ParentType = NewtonSolver<MultiStageAssembler, MultiStageLinearSolver>;
+    using Scalar = MultiStageAssembler::Scalar;
+public:
+    using ParentType::ParentType;
+    using typename ParentType::Variables;
+
+    bool apply(Variables& x) override
+    {
+        auto& assembler = this->assembler();
+        assembler.assembleJacobianAndResidual(x);
+        auto difference = assembler.residual();
+        assembler.assembleResidual(x);
+        difference -= assembler.residual();
+        maxRelDiff_ = std::max(maxRelDiff_, difference.two_norm()/assembler.residual().two_norm());
+
+        return ParentType::apply(x);
+    }
+
+    Scalar maxRelativeDifference() const
+    { return maxRelDiff_; }
+
+private:
+    Scalar maxRelDiff_ = 0.0;
+};
+
 //! Largest relative difference between the residual assembled without and with the Jacobian over the stages of a step
 Scalar residualAssemblyDifference(std::shared_ptr<const GridGeometry> gridGeometry,
                                   std::shared_ptr<const Experimental::MultiStageMethod<Scalar>> method, Scalar dt)
@@ -193,20 +221,11 @@ Scalar residualAssemblyDifference(std::shared_ptr<const GridGeometry> gridGeomet
     gridVariables->init(x);
 
     auto assembler = std::make_shared<MultiStageAssembler>(problem, gridGeometry, gridVariables, method, xOld);
-    NewtonSolver<MultiStageAssembler, MultiStageLinearSolver> nonLinearSolver(assembler, std::make_shared<MultiStageLinearSolver>());
+    auto nonLinearSolver = std::make_shared<ResidualConsistencyCheckingNewton>(assembler, std::make_shared<MultiStageLinearSolver>());
+    Experimental::MultiStageTimeStepper<ResidualConsistencyCheckingNewton> timeStepper(nonLinearSolver, method);
+    timeStepper.step(x, 0.0, dt);
 
-    Scalar maxRelDiff = 0.0;
-    for (std::size_t stageIdx = 1; stageIdx <= method->numStages(); ++stageIdx)
-    {
-        assembler->prepareStage(x, std::make_shared<Experimental::MultiStageParams<Scalar>>(*method, stageIdx, 0.0, dt));
-        assembler->assembleJacobianAndResidual(x);
-        auto difference = assembler->residual();
-        assembler->assembleResidual(x);
-        difference -= assembler->residual();
-        maxRelDiff = std::max(maxRelDiff, difference.two_norm()/assembler->residual().two_norm());
-        nonLinearSolver.solve(x);
-    }
-    return maxRelDiff;
+    return nonLinearSolver->maxRelativeDifference();
 }
 
 } // end namespace Dumux

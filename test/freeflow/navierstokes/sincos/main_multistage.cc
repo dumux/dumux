@@ -47,6 +47,8 @@
 #include <dumux/experimental/timestepping/multistagemethods.hh>
 #include <dumux/experimental/timestepping/multistagetimestepper.hh>
 
+#include <test/experimental/timestepping/implicitsolvecheck.hh>
+
 #include "properties.hh"
 
 namespace Dumux::MultiStageTest {
@@ -164,6 +166,9 @@ SolutionVector solveWithMultiStageAssembler(std::shared_ptr<const MomentumGridGe
     using PDESolver = typename decltype(pdeSolver)::element_type;
     Experimental::MultiStageTimeStepper<PDESolver> timeStepper(pdeSolver, method);
 
+    if (Test::checkImplicitSolveContract(*assembler, s->x, 0.0, 1.0/dt, 1.0) == 0)
+        DUNE_THROW(Dune::Exception, "Expected Dirichlet constraints in the implicit solve contract check");
+
     const auto numSteps = static_cast<int>(std::round(tEnd/dt));
     for (int stepIdx = 0; stepIdx < numSteps; ++stepIdx)
     {
@@ -175,6 +180,58 @@ SolutionVector solveWithMultiStageAssembler(std::shared_ptr<const MomentumGridGe
 
     return s->x;
 }
+
+//! Newton's method recording the largest relative difference per subdomain between the residual assembled
+//! without and with the Jacobian, at the solution each solve starts from and at a perturbed solution
+template<class Assembler, class LinearSolver>
+class ResidualConsistencyCheckingNewton : public MultiDomainNewtonSolver<Assembler, LinearSolver, CouplingManager>
+{
+    using ParentType = MultiDomainNewtonSolver<Assembler, LinearSolver, CouplingManager>;
+public:
+    using ParentType::ParentType;
+    using typename ParentType::Variables;
+
+    bool apply(Variables& x) override
+    {
+        compare_(x);
+
+        auto perturbed = x;
+        perturb_(perturbed[momentumIdx]);
+        perturb_(perturbed[massIdx]);
+        compare_(perturbed);
+        this->assembler().updateGridVariables(x);
+
+        return ParentType::apply(x);
+    }
+
+    Scalar maxRelativeDifference() const
+    { return maxRelDiff_; }
+
+private:
+    void compare_(const Variables& x)
+    {
+        auto& assembler = this->assembler();
+        assembler.updateGridVariables(x);
+        assembler.assembleJacobianAndResidual(x);
+        const auto reference = assembler.residual();
+        assembler.assembleResidual(x);
+        auto difference = reference;
+        difference -= assembler.residual();
+        maxRelDiff_ = std::max({maxRelDiff_,
+                                difference[momentumIdx].two_norm()/reference[momentumIdx].two_norm(),
+                                difference[massIdx].two_norm()/reference[massIdx].two_norm()});
+    }
+
+    template<class Vector>
+    static void perturb_(Vector& v)
+    {
+        for (std::size_t i = 0; i < v.size(); ++i)
+            for (std::size_t j = 0; j < v[i].size(); ++j)
+                v[i][j] += 1e-3*(static_cast<Scalar>(i % 7) - 3.0)*(1.0 + std::abs(v[i][j]));
+    }
+
+    Scalar maxRelDiff_ = 0.0;
+};
 
 //! Largest relative difference per subdomain between the residual assembled without and with the Jacobian
 //! at the beginning of each stage of a step and at a perturbed solution
@@ -194,46 +251,13 @@ Scalar residualAssemblyDifference(std::shared_ptr<const MomentumGridGeometry> mo
     );
 
     using LinearSolver = UMFPackIstlSolver<SeqLinearSolverTraits, LinearAlgebraTraitsFromAssembler<Assembler>>;
-    MultiDomainNewtonSolver<Assembler, LinearSolver, CouplingManager> nonLinearSolver(
-        assembler, std::make_shared<LinearSolver>(), s->couplingManager
-    );
+    using Newton = ResidualConsistencyCheckingNewton<Assembler, LinearSolver>;
+    auto nonLinearSolver = std::make_shared<Newton>(assembler, std::make_shared<LinearSolver>(), s->couplingManager);
 
-    Scalar maxRelDiff = 0.0;
-    const auto compare = [&](const SolutionVector& x)
-    {
-        assembler->updateGridVariables(x);
-        assembler->assembleJacobianAndResidual(x);
-        const auto reference = assembler->residual();
-        assembler->assembleResidual(x);
-        auto difference = reference;
-        difference -= assembler->residual();
-        maxRelDiff = std::max({maxRelDiff,
-                               difference[momentumIdx].two_norm()/reference[momentumIdx].two_norm(),
-                               difference[massIdx].two_norm()/reference[massIdx].two_norm()});
-    };
+    Experimental::MultiStageTimeStepper<Newton> timeStepper(nonLinearSolver, method);
+    timeStepper.step(s->x, 0.0, dt);
 
-    const auto perturb = [](auto& v)
-    {
-        for (std::size_t i = 0; i < v.size(); ++i)
-            for (std::size_t j = 0; j < v[i].size(); ++j)
-                v[i][j] += 1e-3*(static_cast<Scalar>(i % 7) - 3.0)*(1.0 + std::abs(v[i][j]));
-    };
-
-    for (std::size_t stageIdx = 1; stageIdx <= method->numStages(); ++stageIdx)
-    {
-        assembler->prepareStage(s->x, std::make_shared<Experimental::MultiStageParams<Scalar>>(*method, stageIdx, 0.0, dt));
-        compare(s->x);
-
-        auto perturbed = s->x;
-        perturb(perturbed[momentumIdx]);
-        perturb(perturbed[massIdx]);
-        compare(perturbed);
-        assembler->updateGridVariables(s->x);
-
-        nonLinearSolver.solve(s->x);
-    }
-
-    return maxRelDiff;
+    return nonLinearSolver->maxRelativeDifference();
 }
 
 template<class Vector>

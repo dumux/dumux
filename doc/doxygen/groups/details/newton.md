@@ -235,7 +235,7 @@ With $\epsilon_k$ the maximum relative shift of iteration $k$, the Jacobian matr
 where $c$ is set by `Newton.JacobianReuseMaxContraction` (default value $0.1$). Far from the solution, an update with an old Jacobian matrix can lead to
 an iterate from which Newton's method diverges, so a Jacobian matrix assembled in the first iteration of a solve, where no contraction has been observed yet,
 is assembled again in the second iteration. The Jacobian matrix is also reassembled after a failed solve and at the beginning of each solve,
-unless the assembler provides the weights of the storage and the spatial terms of the current stage (`currentStageWeights()`, e.g. @ref Dumux::Experimental::MultiStageAssembler).
+unless the assembler provides the weights of the operators of the current implicit solve (`currentOperatorWeights()`, e.g. @ref Dumux::Experimental::MultiStageAssembler).
 Then the Jacobian matrix is reused over stages and time steps until these weights change, for example with the time step size.
 A Jacobian matrix kept from the previous solve contracted the updates near the solution of that solve, the initial guess of the current one,
 so it is used in the first two iterations and its contraction is checked after the second.

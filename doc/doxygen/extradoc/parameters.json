@@ -2428,7 +2428,7 @@
             "false"
         ],
         "explanation": [
-            "Reuse the Jacobian matrix of an earlier iteration (and the factorization or preconditioner of the linear solver) while successive updates contract at least by the factor JacobianReuseMaxContraction; over stages and time steps only with assemblers that provide the stage weights."
+            "Reuse the Jacobian matrix of an earlier iteration (and the factorization or preconditioner of the linear solver) while successive updates contract at least by the factor JacobianReuseMaxContraction; over stages and time steps only with assemblers that provide the operator weights."
         ],
         "mode": "manual",
         "type": [

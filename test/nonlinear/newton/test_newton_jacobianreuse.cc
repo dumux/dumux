@@ -25,6 +25,7 @@
 #include <dumux/common/initialize.hh>
 #include <dumux/common/parameters.hh>
 #include <dumux/nonlinear/newtonsolver.hh>
+#include <dumux/experimental/timestepping/implicitsolve.hh>
 
 #include "test_newton_common.hh"
 
@@ -65,16 +66,16 @@ public:
     bool failNextResidualAssembly = false;
 };
 
-// an assembler of a time-integration stage, whose Jacobian depends on the weights of the storage and spatial terms
+// an assembler of an implicit solve of a time integration method, whose Jacobian depends on the operator weights
 class StageScalarAssembler : public CountingScalarAssembler
 {
 public:
     using CountingScalarAssembler::CountingScalarAssembler;
 
-    std::pair<Scalar, Scalar> currentStageWeights() const
+    const Experimental::OperatorWeights<Scalar>& currentOperatorWeights() const
     { return weights; }
 
-    std::pair<Scalar, Scalar> weights = {1.0, 1.0};
+    Experimental::OperatorWeights<Scalar> weights{.inertia = 0.0, .storage = 1.0, .spatial = 1.0};
 };
 
 // keeps the matrix given to setMatrix for the solves with solve(x, b)
@@ -167,11 +168,11 @@ void testReuseAcrossSolves()
     for (int i = 0; i < 3; ++i)
         solver.solve(x);
     check(x == 3.0, "Wrong solution of the linear equation");
-    checkAssemblies("JJRRRR", "Equal stage weights");
+    checkAssemblies("JJRRRR", "Equal operator weights");
 
-    assembler->weights = {1.0, 0.5};
+    assembler->weights.spatial = 0.5;
     solver.solve(x);
-    checkAssemblies("JJRRRRJJ", "Changed stage weights");
+    checkAssemblies("JJRRRRJJ", "Changed operator weights");
 
     assembler->failNextResidualAssembly = true;
     bool failed = false;
@@ -183,14 +184,18 @@ void testReuseAcrossSolves()
     checkAssemblies("JJRRRRJJJJ", "Solve after a failed solve");
 
     solver.solve(x);
-    checkAssemblies("JJRRRRJJJJRR", "Solve with equal stage weights after a reassembly");
+    checkAssemblies("JJRRRRJJJJRR", "Solve with equal operator weights after a reassembly");
 
     solver.invalidateJacobian();
     solver.solve(x);
     checkAssemblies("JJRRRRJJJJRRJJ", "Solve after invalidateJacobian()");
+
+    assembler->weights.inertia = 1.0;
+    solver.solve(x);
+    checkAssemblies("JJRRRRJJJJRRJJJJ", "Changed inertia weight");
 }
 
-void testNoReuseAcrossSolvesWithoutStageWeights()
+void testNoReuseAcrossSolvesWithoutOperatorWeights()
 {
     auto assembler = std::make_shared<CountingScalarAssembler>();
     Solver<CountingScalarAssembler> solver(assembler, std::make_shared<ReusingScalarLinearSolver>(),
@@ -199,11 +204,11 @@ void testNoReuseAcrossSolvesWithoutStageWeights()
     double x = 10.0;
     solver.solve(x);
     const auto firstSolve = assembler->assemblies;
-    check(firstSolve.find('R') != std::string::npos, "No reuse within a solve without stage weights: " + firstSolve);
+    check(firstSolve.find('R') != std::string::npos, "No reuse within a solve without operator weights: " + firstSolve);
 
     solver.solve(x);
     check(assembler->assemblies.substr(firstSolve.size()).starts_with("J"),
-          "Without stage weights, a solve started with a Jacobian of the previous solve: " + assembler->assemblies);
+          "Without operator weights, a solve started with a Jacobian of the previous solve: " + assembler->assemblies);
 }
 
 template<class LinearSolver>
@@ -236,7 +241,7 @@ int main(int argc, char* argv[])
 
     testSameRootAsNewton();
     testReuseAcrossSolves();
-    testNoReuseAcrossSolvesWithoutStageWeights();
+    testNoReuseAcrossSolvesWithoutOperatorWeights();
     testRejectedConfiguration<ReusingScalarLinearSolver>("PartialReassembly", "Jacobian reuse with partial reassembly");
     testRejectedConfiguration<MockScalarLinearSolver>("Reuse", "Jacobian reuse with a linear solver without setMatrix");
 

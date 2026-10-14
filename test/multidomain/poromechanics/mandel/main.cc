@@ -37,6 +37,7 @@
 #include <dumux/experimental/timestepping/multistagetimestepper.hh>
 
 #include <test/testing/convergencetest.hh>
+#include <test/experimental/timestepping/implicitsolvecheck.hh>
 
 #include "properties.hh"
 #include "volumetricstrain.hh"
@@ -170,6 +171,9 @@ int main(int argc, char** argv)
     auto nonLinearSolver = std::make_shared<NewtonSolver>(assembler, linearSolver, couplingManager);
 
     Experimental::MultiStageTimeStepper<NewtonSolver> timeStepper(nonLinearSolver, timeSteppingMethod);
+
+    if (Test::checkImplicitSolveContract(*assembler, x, timeLoop->time(), 1.0/timeLoop->timeStepSize(), 1.0) == 0)
+        DUNE_THROW(Dune::Exception, "Expected Dirichlet constraints in the implicit solve contract check");
 
     timeLoop->start(); do
     {
