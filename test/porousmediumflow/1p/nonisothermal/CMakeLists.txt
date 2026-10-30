@@ -4,4 +4,7 @@
 # main.cc and spatialparams.hh in this folder are shared by the conduction and convection tests
 add_subdirectory(conduction)
 add_subdirectory(convection)
+add_subdirectory(convergence)
+add_subdirectory(heating)
+add_subdirectory(layered)
 add_subdirectory(simple)
