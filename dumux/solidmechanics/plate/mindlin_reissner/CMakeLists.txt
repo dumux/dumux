@@ -4,3 +4,5 @@
 file(GLOB DUMUX_SOLIDMECHANICS_PLATE_MINDLIN_REISSNER_HEADERS *.hh)
 install(FILES ${DUMUX_SOLIDMECHANICS_PLATE_MINDLIN_REISSNER_HEADERS}
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/dumux/solidmechanics/plate/mindlin_reissner)
+
+add_subdirectory(hybrid)
