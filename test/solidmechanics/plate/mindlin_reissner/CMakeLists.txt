@@ -17,3 +17,5 @@ dumux_add_test(NAME test_mindlin_reissner_plate
 if(Gmsh_FOUND)
   add_dependencies(test_mindlin_reissner_plate test_plate_disk_meshes)
 endif()
+
+add_subdirectory(hybrid)

@@ -1,0 +1,20 @@
+[Grid]
+File = disk.msh
+Cells = 8
+
+[Problem]
+Name = test_mindlin_reissner_hybrid_plate
+Case = manufactured
+# D = 1 at every thickness: E = 12 (1 - nu^2)/t^3
+Thickness = 0.01
+E = 10920000
+PoissonRatio = 0.3
+Force = 1.0
+Radius = 1.0
+KirchhoffLove = false
+PhiAmplitude = 0.1
+PhiHarmonic = 0.1
+PsiAmplitude = 0.1
+
+[Assembly.NumericDifference]
+BaseEpsilon = 1e-5
