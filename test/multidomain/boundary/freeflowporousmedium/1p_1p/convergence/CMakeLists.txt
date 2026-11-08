@@ -456,3 +456,18 @@ dumux_add_test(NAME test_md_boundary_ff1p_pm1p_convtest_beaversjoseph_bjs
                        --check "L2dof(p_ff) all 1.7 2.1"
                        --check "L2dof(v) all 1.9 2.1"
                        --check "L2dof(p_pm) all 1.9 2.1")
+
+# the advective momentum flux interpolates the momentum to keep the order of the PQ3 velocity
+dumux_add_test(NAME test_md_boundary_ff1p_pm1p_convtest_pq3_pq3_hybrid_navierstokes
+              TARGET test_md_boundary_ff1p_pm1p_convtest_pq3_pq3_hybrid
+              LABELS multidomain multidomain_boundary stokesdarcy
+              TIMEOUT 3000
+              CMAKE_GUARD HAVE_UMFPACK
+              COMMAND ${DUMUX_CONVERGENCETEST}
+              CMD_ARGS --command "${CMAKE_CURRENT_BINARY_DIR}/test_md_boundary_ff1p_pm1p_convtest_pq3_pq3_hybrid params.input -Problem.Name test_md_boundary_ff1p_pm1p_convtest_pq3_pq3_hybrid_navierstokes -Problem.TestCase Schneider -FreeFlow.Problem.EnableInertiaTerms true -FreeFlow.EnableUnsymmetrizedVelocityGradientForBeaversJoseph true -FreeFlow.Flux.InterpolateMomentum true -Darcy.Problem.BoundaryConditions Mixed -FreeFlow.Problem.BoundaryConditions Mixed -Darcy.Grid.Cells '10 10' -FreeFlow.Grid.Cells '10 10' -FreeFlow.Problem.Name freeflow_pq3_pq3_hybrid -Darcy.Problem.Name darcy_pq3_pq3_hybrid"
+                       --levels 0 1 2
+                       --level-args "-Grid.Refinement {}"
+                       --errors test_md_boundary_ff1p_pm1p_convtest_pq3_pq3_hybrid_navierstokes-errors.csv
+                       --check "L2(p_ff) all 2.9 3.1"
+                       --check "H1(v) all 2.9 3.1"
+                       --check "L2(p_pm) all 3.8 4.2")

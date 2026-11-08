@@ -280,22 +280,35 @@ public:
         const auto& problem = this->asImp().problem();
         const auto& element = elemDisc.element();
 
+        // The interpolated momentum keeps the order of higher-order velocity spaces. The momentum
+        // weighted between the dofs of both sides is at most of second order.
+        static const bool interpolateMomentum = getParamFromGroup<bool>(problem.paramGroup(), "Flux.InterpolateMomentum", false);
+
         NumEqVector flux(0.0);
         GlobalPosition velocityIntegral(0.0);
         for (const auto& qpData : CVFE::quadratureRule(elemDisc, scvf))
         {
             const auto& faceIpData = qpData.ipData();
             const auto& ipCache = cache(elemVars, faceIpData);
-            if (problem.enableInertiaTerms())
+            if (problem.enableInertiaTerms() && !interpolateMomentum)
                 velocityIntegral.axpy(qpData.weight(), FluxTerms::velocity(elemDisc, elemVars, ipCache));
 
             const auto& normal = faceIpData.unitOuterNormal();
+            if (problem.enableInertiaTerms() && interpolateMomentum)
+            {
+                const auto velocity = FluxTerms::velocity(elemDisc, elemVars, ipCache);
+                const Scalar density = problem.density(element, elemDisc, faceIpData);
+                const auto momentum = [&](const auto&, const auto&, const auto&) { return density*velocity; };
+                const auto transportingVelocity = [&](const auto&, const auto&, const auto&) { return velocity; };
+                FluxTerms::advectiveFluxTerm(elemDisc, elemVars, faceIpData, momentum, transportingVelocity).usmv(qpData.weight(), normal, flux);
+            }
+
             FluxTerms::diffusiveFluxTerm(problem, element, elemDisc, elemVars, faceIpData, ipCache).usmv(qpData.weight(), normal, flux);
             FluxTerms::pressureFluxTerm(problem, element, elemDisc, faceIpData).usmv(qpData.weight(), normal, flux);
         }
 
         // the transported momentum is upwinded on the integrated volume flux over the face
-        if (problem.enableInertiaTerms())
+        if (problem.enableInertiaTerms() && !interpolateMomentum)
         {
             static const auto upwindWeight = getParamFromGroup<Scalar>(problem.paramGroup(), "Flux.UpwindWeight");
 
