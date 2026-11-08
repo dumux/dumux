@@ -269,6 +269,8 @@ public:
                 return select(Rybak::stokesRHS(globalPos));
             case DarcyStokesTestCase::Schneider:
                 return select(Schneider::stokesRHS(globalPos));
+            case DarcyStokesTestCase::BeaversJoseph:
+                return select(BeaversJoseph::stokesRHS(globalPos));
             default:
                 DUNE_THROW(Dune::InvalidStateException, "Invalid test case");
         }
@@ -311,6 +313,8 @@ public:
                 return Rybak::stokes(globalPos);
             case DarcyStokesTestCase::Schneider:
                 return Schneider::stokes(globalPos);
+            case DarcyStokesTestCase::BeaversJoseph:
+                return BeaversJoseph::stokes(globalPos);
             default:
                 DUNE_THROW(Dune::InvalidStateException, "Invalid test case");
         }
@@ -351,6 +355,8 @@ private:
                 return Rybak::stokesStress(globalPos);
             case DarcyStokesTestCase::Schneider:
                 return Schneider::stokesStress(globalPos);
+            case DarcyStokesTestCase::BeaversJoseph:
+                return BeaversJoseph::stokesStress(globalPos);
             default:
                 DUNE_THROW(Dune::InvalidStateException, "Invalid test case");
         }
