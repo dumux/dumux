@@ -441,3 +441,18 @@ dumux_add_test(NAME test_md_boundary_ff1p_pm1p_convtest_pq2_hybrid_box_rybak_bj
                        --check "L2dof(v) all 1.9 2.1"
                        --check "L2(p_pm) all 1.9 2.1"
                        --check "L2dof(p_pm) all 1.9 2.1")
+
+# the staggered grid scheme implements the slip condition only without the tangential Darcy velocity
+dumux_add_test(NAME test_md_boundary_ff1p_pm1p_convtest_beaversjoseph_bjs
+              TARGET test_md_boundary_ff1p_pm1p_convtest
+              LABELS multidomain multidomain_boundary stokesdarcy
+              TIMEOUT 1000
+              CMAKE_GUARD HAVE_UMFPACK
+              COMMAND ${DUMUX_CONVERGENCETEST}
+              CMD_ARGS --command "${CMAKE_CURRENT_BINARY_DIR}/test_md_boundary_ff1p_pm1p_convtest params.input -Problem.Name test_md_boundary_ff1p_pm1p_convtest_beaversjoseph_bjs -Problem.TestCase BeaversJoseph -Darcy.SpatialParams.Permeability 1e-2 -FreeFlow.Problem.SlipCondition BJS -Darcy.Problem.BoundaryConditions Dirichlet -FreeFlow.Problem.BoundaryConditions Dirichlet -FreeFlow.Problem.Name freeflow_staggered_bjs -Darcy.Problem.Name darcy_staggered_bjs"
+                       --levels 0 1 2
+                       --level-args "-Grid.Refinement {}"
+                       --errors test_md_boundary_ff1p_pm1p_convtest_beaversjoseph_bjs-errors.csv
+                       --check "L2dof(p_ff) all 1.7 2.1"
+                       --check "L2dof(v) all 1.9 2.1"
+                       --check "L2dof(p_pm) all 1.9 2.1")

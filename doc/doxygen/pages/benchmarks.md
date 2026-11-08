@@ -34,6 +34,12 @@ for more information.
 | [![lid-driven cavity](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/raw/master/examples/liddrivencavity/img/result.svg)](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/liddrivencavity/README.md) | [↗️ Shear-Driven Cavity Flow](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/liddrivencavity/README.md) | 2D, free flow, @ref NavierStokesModel, @ref FaceCenteredStaggeredDiscretization | Velocity profiles at Re = 1 and Re = 1000 compared against reference data from Ghia et al. (1982) and Jurjević (1999) |
 | ![taylor-couette](taylorcouette_comparison.png) | @ref benchmark-taylor-couette "↗️ Taylor-Couette Flow" | 2D, free flow, @ref NavierStokesModel, @ref DiamondDiscretization, @ref CCTpfaDiscretization | Circular Couette flow between two rotating cylinders at Re = 100; second-order convergence of velocity and pressure towards the analytical solution @cite taylor1923 |
 
+## Free flow and porous medium flow benchmarks {#free-flow-porous-medium-flow-benchmarks}
+
+| Image | Benchmark description | Topics | Comment |
+|:----------:|:----------:|:---------|:---------|
+| ![beavers-joseph](beaversjoseph_profile.svg) | @ref benchmark-ffpm-beavers-joseph "↗️ Beavers-Joseph Channel" | 2D, Stokes-Darcy coupling, @ref FreeFlowPorousMediumCoupling, @ref NavierStokesModel, @ref OnePModel, @ref PQ1BubbleDiscretization, @ref PQ2Discretization, @ref PQ3Discretization, @ref BoxDiscretization, @ref FaceCenteredStaggeredDiscretization, @ref CCTpfaDiscretization | Pressure-driven channel flow above a porous block with the Beavers-Joseph and the Beavers-Joseph-Saffman slip condition @cite BeaversJoseph1967 @cite Saffman1971; second-order convergence of the PQ1-bubble velocity in the L2 norm towards the analytical solution, exact up to round-off for velocity spaces of second and higher order |
+
 ## Shallow water benchmarks {#shallow-water-benchmarks}
 
 | Image | Benchmark description | Topics | Comment |
