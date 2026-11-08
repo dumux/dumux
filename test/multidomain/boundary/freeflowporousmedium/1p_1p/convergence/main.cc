@@ -275,6 +275,38 @@ void addDarcyVelocityOutput(VtkWriter& vtkWriter, GridVariables& gridVariables)
         vtkWriter.addVelocityOutput(std::make_shared<GetPropType<TypeTag, Properties::VelocityOutput>>(gridVariables));
 }
 
+/*!
+ * \brief The Darcy velocity at the element centers of a porous medium with variables per local dof
+ * \note The pressure gradient is discontinuous across the element faces, so the velocity is cell data.
+ */
+template<class TypeTag, class Problem, class GridVariables, class SolutionVector, class Velocity>
+void computeDarcyElementVelocity(const Problem& problem,
+                                 const GridVariables& gridVariables,
+                                 const SolutionVector& x,
+                                 std::vector<Velocity>& velocity)
+{
+    using namespace Dumux;
+    using AdvectionType = GetPropType<TypeTag, Properties::AdvectionType>;
+    using InterpolationPointData = typename Concept::GridVariablesCache_t<GridVariables>::InterpolationPointData;
+
+    const auto& gridDiscretization = Dumux::gridDiscretization(problem);
+    velocity.resize(gridDiscretization.gridView().size(0));
+    auto elemDisc = localView(gridDiscretization);
+    auto elemVars = localView(gridVariables.curGridVars());
+    for (const auto& element : elements(gridDiscretization.gridView()))
+    {
+        elemDisc.bind(element);
+        elemVars.bind(element, elemDisc, x);
+        const auto ip = ipData(elemDisc, element.geometry().center());
+        InterpolationPointData ipCache;
+        ipCache.update(problem, element, elemDisc, elemVars, ip);
+        velocity[gridDiscretization.elementMapper().index(element)] = AdvectionType::fluxTerm(
+            problem, element, elemDisc, elemVars, /*phaseIdx*/0, ip, ipCache,
+            [](const auto& vars) { auto mobility = vars.permeability(); mobility /= vars.viscosity(0); return mobility; }
+        );
+    }
+}
+
 template<class Problem, class GridVariables, class SolutionVector>
 ConvergenceTestErrors printDarcyL2Error(std::shared_ptr<Problem> problem,
                                         const GridVariables& gridVariables,
@@ -432,6 +464,15 @@ int main(int argc, char** argv)
     if (writeDarcyVtk)
         GetPropType<DarcyTypeTag, Properties::IOFields>::initOutputModule(darcyVtkWriter);
     addDarcyVelocityOutput<DarcyTypeTag>(darcyVtkWriter, *darcyGridVariables);
+    std::vector<typename DarcyFVGridGeometry::GlobalCoordinate> darcyElementVelocity;
+    if constexpr (!Concept::FVGridVariables<DarcyGridVariables>)
+    {
+        if (writeDarcyVtk)
+        {
+            computeDarcyElementVelocity<DarcyTypeTag>(*darcyProblem, *darcyGridVariables, sol[porousMediumIndex], darcyElementVelocity);
+            darcyVtkWriter.addField(darcyElementVelocity, "velocity_liq (m/s)");
+        }
+    }
     const auto darcyAnalyticalSolution = createDarcyAnalyticalSolution<double>(*darcyProblem);
     if (writeDarcyVtk)
     {
@@ -483,7 +524,11 @@ int main(int argc, char** argv)
     // write vtk output
     freeflowVtkWriter.write(1.0);
     if (writeDarcyVtk)
+    {
+        if constexpr (!Concept::FVGridVariables<DarcyGridVariables>)
+            computeDarcyElementVelocity<DarcyTypeTag>(*darcyProblem, *darcyGridVariables, sol[porousMediumIndex], darcyElementVelocity);
         darcyVtkWriter.write(1.0);
+    }
 
     // print L2 errors
     auto errors = printFreeFlowErrors(freeFlowMomentumProblem,
