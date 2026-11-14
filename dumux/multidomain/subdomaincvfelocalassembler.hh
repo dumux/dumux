@@ -437,6 +437,110 @@ public:
  * \ingroup Assembly
  * \ingroup CVFEDiscretization
  * \ingroup MultiDomain
+ * \brief CVFE scheme multi domain local assembler using analytic differentiation and implicit time discretization
+ *
+ * The local residual provides the derivatives of the face fluxes with respect to the degrees of
+ * freedom of a coupled domain in `addFluxCouplingDerivatives`. A problem whose Neumann fluxes or
+ * sources depend on a coupled domain provides `addRobinFluxCouplingDerivatives` and
+ * `addSourceCouplingDerivatives`.
+ */
+template<std::size_t id, class TypeTag, class Assembler>
+class SubDomainCVFELocalAssembler<id, TypeTag, Assembler, DiffMethod::analytic, /*implicit=*/true>
+: public SubDomainCVFELocalAssemblerBase<id, TypeTag, Assembler,
+             SubDomainCVFELocalAssembler<id, TypeTag, Assembler, DiffMethod::analytic, true>, DiffMethod::analytic, true >
+{
+    using ThisType = SubDomainCVFELocalAssembler<id, TypeTag, Assembler, DiffMethod::analytic, /*implicit=*/true>;
+    using ParentType = SubDomainCVFELocalAssemblerBase<id, TypeTag, Assembler, ThisType, DiffMethod::analytic, /*implicit=*/true>;
+
+    using GridGeometry = GetPropType<TypeTag, Properties::GridGeometry>;
+    using FVElementGeometry = typename GridGeometry::LocalView;
+    using Problem = GetPropType<TypeTag, Properties::Problem>;
+
+    static constexpr int numEq = GetPropType<TypeTag, Properties::ModelTraits>::numEq();
+    static constexpr auto domainI = Dune::index_constant<id>();
+
+public:
+    using ParentType::ParentType;
+    //! export element residual vector type
+    using ElementResidualVector = typename ParentType::LocalResidual::ElementResidualVector;
+
+    /*!
+     * \brief Computes the derivatives of the element residual with respect to the degrees of
+     *        freedom of a coupled domain and adds them to the global matrix.
+     */
+    template<std::size_t otherId, class JacobianBlock, class GridVariables>
+    void assembleJacobianCoupling(Dune::index_constant<otherId> domainJ, JacobianBlock& A,
+                                  const ElementResidualVector& res, GridVariables& gridVariables)
+    {
+        static_assert(!Detail::LocalDofs::hasNonCVLocalDofsInterface<FVElementGeometry>(),
+                      "Analytic coupling derivatives are not implemented for hybrid schemes.");
+
+        const auto& element = this->element();
+        const auto& stencil = this->couplingManager().couplingStencil(domainI, element, domainJ);
+        if (stencil.empty())
+            return;
+
+        const auto& fvGeometry = this->fvGeometry();
+        const auto& problem = this->problem();
+        const auto& curElemVolVars = this->curElemVolVars();
+        const auto& elemFluxVarsCache = this->elemFluxVarsCache();
+
+        for (const auto& scv : scvs(fvGeometry))
+        {
+            auto& row = A[scv.dofIndex()];
+            if constexpr (requires { problem.addSourceCouplingDerivatives(domainJ, row, element, fvGeometry, curElemVolVars, scv); })
+                problem.addSourceCouplingDerivatives(domainJ, row, element, fvGeometry, curElemVolVars, scv);
+        }
+
+        for (const auto& scvf : scvfs(fvGeometry))
+        {
+            if (!scvf.boundary())
+                this->localResidual().addFluxCouplingDerivatives(
+                    domainJ, A, problem, element, fvGeometry, curElemVolVars, elemFluxVarsCache, scvf
+                );
+            else
+            {
+                const auto& insideScv = fvGeometry.scv(scvf.insideScvIdx());
+                auto& row = A[insideScv.dofIndex()];
+                if constexpr (requires { problem.addRobinFluxCouplingDerivatives(domainJ, row, element, fvGeometry, curElemVolVars, elemFluxVarsCache, scvf); })
+                    if (this->elemBcTypes().get(fvGeometry, insideScv).hasNeumann())
+                        problem.addRobinFluxCouplingDerivatives(domainJ, row, element, fvGeometry, curElemVolVars, elemFluxVarsCache, scvf);
+            }
+        }
+
+        // rows of strongly enforced equations do not depend on the coupled domain
+        for (const auto& scv : scvs(fvGeometry))
+        {
+            auto& row = A[scv.dofIndex()];
+            for (int eqIdx = 0; eqIdx < numEq; ++eqIdx)
+            {
+                bool constrained = false;
+                if constexpr (!Detail::hasProblemBoundaryTypesForFaceFunction<Problem, FVElementGeometry>())
+                {
+                    if (this->elemBcTypes().hasDirichlet())
+                    {
+                        const auto bcTypes = this->elemBcTypes().get(fvGeometry, scv);
+                        if (bcTypes.isCouplingDirichlet(eqIdx))
+                            DUNE_THROW(Dune::NotImplemented, "Coupling Dirichlet conditions with analytic differentiation");
+                        constrained = bcTypes.isDirichlet(eqIdx);
+                    }
+                }
+
+                if constexpr (Problem::enableInternalDirichletConstraints())
+                    constrained = constrained || problem.hasInternalDirichletConstraint(element, scv)[eqIdx];
+
+                if (constrained)
+                    for (const auto globalJ : stencil)
+                        row[globalJ][eqIdx] = 0.0;
+            }
+        }
+    }
+};
+
+/*!
+ * \ingroup Assembly
+ * \ingroup CVFEDiscretization
+ * \ingroup MultiDomain
  * \brief CVFE scheme multi domain local assembler using numeric differentiation and explicit time discretization
  */
 template<std::size_t id, class TypeTag, class Assembler>

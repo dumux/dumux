@@ -12,8 +12,13 @@
 #ifndef DUMUX_KIRCHHOFF_LOVE_PLATE_LOCAL_RESIDUAL_HH
 #define DUMUX_KIRCHHOFF_LOVE_PLATE_LOCAL_RESIDUAL_HH
 
+#include <cstddef>
+#include <type_traits>
+#include <vector>
+
 #include <dune/common/fvector.hh>
 #include <dune/common/fmatrix.hh>
+#include <dune/common/indices.hh>
 
 #include <dumux/common/math.hh>
 #include <dumux/common/properties.hh>
@@ -23,6 +28,86 @@
 #include <dumux/discretization/defaultlocaloperator.hh>
 
 namespace Dumux {
+
+/*!
+ * \ingroup KirchhoffLovePlate
+ * \brief Moment resultant \f$ \mathbf{M} \f$ of the Kirchhoff-Love plate
+ *
+ * \f[
+ *   \mathbf{M} = -D\left\{(1-\nu)\,\operatorname{sym}\nabla\boldsymbol{\theta}
+ *                          + \nu\operatorname{tr}(\nabla\boldsymbol{\theta})\,\mathbf{I}\right\}
+ * \f]
+ *
+ * \param gradRotations gradient of the rotations, `gradRotations[i][j]` \f$ = \partial_j \theta_i \f$
+ * \param D the bending stiffness
+ * \param poissonRatio the Poisson ratio \f$ \nu \f$
+ */
+template<class Scalar>
+Dune::FieldMatrix<Scalar, 2, 2> kirchhoffLoveMomentResultant(const Dune::FieldMatrix<Scalar, 2, 2>& gradRotations,
+                                                             Scalar D, Scalar poissonRatio)
+{
+    Dune::FieldMatrix<Scalar, 2, 2> M(0.0);
+    M[0][0] = -D*(gradRotations[0][0] + poissonRatio*gradRotations[1][1]);
+    M[1][1] = -D*(gradRotations[1][1] + poissonRatio*gradRotations[0][0]);
+    M[0][1] = -D*(1.0-poissonRatio)*0.5*(gradRotations[0][1] + gradRotations[1][0]);
+    M[1][0] = M[0][1];
+    return M;
+}
+
+namespace Detail::Plate {
+
+//! The values of the shape functions of a grid geometry on an element at a position, ordered as its local dofs
+template<class GridGeometry, class Element, class GlobalPosition>
+auto shapeValues(const GridGeometry& gridGeometry, const Element& element, const GlobalPosition& globalPos)
+{
+    const auto geometry = element.geometry();
+    const auto& localBasis = gridGeometry.feCache().get(geometry.type()).localBasis();
+    using ShapeValue = typename std::decay_t<decltype(localBasis)>::Traits::RangeType;
+    std::vector<ShapeValue> values;
+    localBasis.evaluateFunction(geometry.local(globalPos), values);
+    return values;
+}
+
+//! The gradients of the shape functions of a grid geometry on an element at a position, ordered as its local dofs
+template<class GridGeometry, class Element, class GlobalPosition>
+auto shapeGradients(const GridGeometry& gridGeometry, const Element& element, const GlobalPosition& globalPos)
+{
+    const auto geometry = element.geometry();
+    const auto localPos = geometry.local(globalPos);
+    const auto& localBasis = gridGeometry.feCache().get(geometry.type()).localBasis();
+    using ShapeJacobian = typename std::decay_t<decltype(localBasis)>::Traits::JacobianType;
+    std::vector<ShapeJacobian> shapeJacobian;
+    localBasis.evaluateJacobian(localPos, shapeJacobian);
+    const auto jacInvT = geometry.jacobianInverseTransposed(localPos);
+    std::vector<GlobalPosition> gradients(shapeJacobian.size());
+    for (std::size_t i = 0; i < shapeJacobian.size(); ++i)
+        jacInvT.mv(shapeJacobian[i][0], gradients[i]);
+    return gradients;
+}
+
+/*!
+ * \brief A function adding the derivative of a face flux to the matrix rows of the sub control
+ *        volumes the face separates, called with the column dof, the equation, the primary
+ *        variable and the derivative
+ */
+template<class Matrix, class FVElementGeometry, class SubControlVolumeFace>
+auto faceFluxDerivativeAdder(Matrix& A, const FVElementGeometry& fvGeometry, const SubControlVolumeFace& scvf)
+{
+    const auto insideDofIdx = fvGeometry.scv(scvf.insideScvIdx()).dofIndex();
+    const auto outsideDofIdx = fvGeometry.scv(scvf.outsideScvIdx()).dofIndex();
+    bool addToOutside = true;
+    if constexpr (requires { scvf.isOverlapping(); })
+        addToOutside = !scvf.isOverlapping();
+
+    return [&A, insideDofIdx, outsideDofIdx, addToOutside](std::size_t colDofIdx, int eqIdx, int pvIdx, auto derivative)
+    {
+        A[insideDofIdx][colDofIdx][eqIdx][pvIdx] += derivative;
+        if (addToOutside)
+            A[outsideDofIdx][colDofIdx][eqIdx][pvIdx] -= derivative;
+    };
+}
+
+} // end namespace Detail::Plate
 
 /*!
  * \ingroup KirchhoffLovePlate
@@ -185,13 +270,9 @@ public:
             }
 
             const auto& globalPos = qp.ipData().global();
-            const auto poissonRatio = problem.poissonRatio(globalPos);
-            const auto D = problem.D(globalPos);
-            Dune::FieldMatrix<Scalar, dimWorld, dimWorld> M(0.0);
-            M[0][0] = -D*(gradRotations[0][0] + poissonRatio*gradRotations[1][1]);
-            M[1][1] = -D*(gradRotations[1][1] + poissonRatio*gradRotations[0][0]);
-            M[0][1] = -D*(1.0-poissonRatio)*0.5*(gradRotations[0][1] + gradRotations[1][0]);
-            M[1][0] = M[0][1];
+            auto M = kirchhoffLoveMomentResultant<Scalar>(
+                gradRotations, problem.D(globalPos), problem.poissonRatio(globalPos)
+            );
             M -= Q;
 
             NumEqVector contribution(0.0);
@@ -200,6 +281,104 @@ public:
         }
         return flux;
     }
+
+    /*!
+     * \name Derivatives for the analytic Jacobian
+     */
+    // \{
+
+    //! Add the derivative of the source, which depends on the rotations only if the problem says so
+    template<class PartialDerivativeMatrix>
+    void addSourceDerivatives(PartialDerivativeMatrix& partialDerivatives,
+                              const Problem& problem,
+                              const Element& element,
+                              const FVElementGeometry& fvGeometry,
+                              const VolumeVariables& curVolVars,
+                              const SubControlVolume& scv) const
+    { problem.addSourceDerivatives(partialDerivatives, element, fvGeometry, curVolVars, scv); }
+
+    //! Add the derivative of a Neumann flux, which depends on the rotations only if the problem says so
+    template<class PartialDerivativeMatrices>
+    void addRobinFluxDerivatives(PartialDerivativeMatrices& derivativeMatrices,
+                                 const Problem& problem,
+                                 const Element& element,
+                                 const FVElementGeometry& fvGeometry,
+                                 const ElementVolumeVariables& curElemVolVars,
+                                 const ElementFluxVariablesCache& elemFluxVarsCache,
+                                 const SubControlVolumeFace& scvf) const
+    {
+        if constexpr (requires { problem.addRobinFluxDerivatives(derivativeMatrices, element, fvGeometry, curElemVolVars, elemFluxVarsCache, scvf); })
+            problem.addRobinFluxDerivatives(derivativeMatrices, element, fvGeometry, curElemVolVars, elemFluxVarsCache, scvf);
+    }
+
+    //! Add the derivative of the flux over a face with respect to the rotations
+    template<class JacobianMatrix>
+    void addFluxDerivatives(JacobianMatrix& A,
+                            const Problem& problem,
+                            const Element& element,
+                            const FVElementGeometry& fvGeometry,
+                            const ElementVolumeVariables& curElemVolVars,
+                            const ElementFluxVariablesCache& elemFluxVarsCache,
+                            const SubControlVolumeFace& scvf) const
+    {
+        const auto add = Detail::Plate::faceFluxDerivativeAdder(A, fvGeometry, scvf);
+        for (const auto& qp : CVFE::quadratureRule(fvGeometry, scvf))
+        {
+            const auto& fluxVarCache = elemFluxVarsCache[qp.ipData()];
+            const auto& globalPos = qp.ipData().global();
+            const auto D = problem.D(globalPos);
+            const auto poissonRatio = problem.poissonRatio(globalPos);
+            for (const auto& localDof : localDofs(fvGeometry))
+            {
+                for (int dir = 0; dir < dimWorld; ++dir)
+                {
+                    Dune::FieldMatrix<Scalar, dimWorld, dimWorld> gradRotations(0.0);
+                    gradRotations[dir] = fluxVarCache.gradN(localDof.index());
+                    NumEqVector contribution(0.0);
+                    kirchhoffLoveMomentResultant<Scalar>(gradRotations, D, poissonRatio)
+                        .mv(scvf.unitOuterNormal(), contribution);
+                    for (int eqIdx = 0; eqIdx < dimWorld; ++eqIdx)
+                        add(localDof.dofIndex(), eqIdx, dir, -qp.weight()*contribution[eqIdx]);
+                }
+            }
+        }
+    }
+
+    //! Add the derivative of the flux over a face with respect to the potentials of the deformation problem
+    template<std::size_t j, class JacobianBlock>
+    void addFluxCouplingDerivatives(Dune::index_constant<j> domainJ,
+                                    JacobianBlock& A,
+                                    const Problem& problem,
+                                    const Element& element,
+                                    const FVElementGeometry& fvGeometry,
+                                    const ElementVolumeVariables& curElemVolVars,
+                                    const ElementFluxVariablesCache& elemFluxVarsCache,
+                                    const SubControlVolumeFace& scvf) const
+    {
+        const auto& cm = problem.couplingManager();
+        using CouplingManager = std::decay_t<decltype(cm)>;
+        if constexpr (j == CouplingManager::deformationIdx)
+        {
+            const auto& stencil = cm.couplingStencil(CouplingManager::rotationIdx, element, domainJ);
+            const auto& gridGeometryJ = cm.problem(domainJ).gridGeometry();
+            const auto& normal = scvf.unitOuterNormal();
+            const auto add = Detail::Plate::faceFluxDerivativeAdder(A, fvGeometry, scvf);
+            for (const auto& qp : CVFE::quadratureRule(fvGeometry, scvf))
+            {
+                const auto shapeValues = Detail::Plate::shapeValues(gridGeometryJ, element, qp.ipData().global());
+                for (std::size_t k = 0; k < stencil.size(); ++k)
+                {
+                    const auto value = qp.weight()*shapeValues[k][0];
+                    add(stencil[k], 0, cm.shearGradPotentialIdx(), value*normal[0]);
+                    add(stencil[k], 1, cm.shearGradPotentialIdx(), value*normal[1]);
+                    add(stencil[k], 0, cm.shearCurlPotentialIdx(), value*normal[1]);
+                    add(stencil[k], 1, cm.shearCurlPotentialIdx(), -value*normal[0]);
+                }
+            }
+        }
+    }
+
+    // \}
 };
 
 } // end namespace Dumux
