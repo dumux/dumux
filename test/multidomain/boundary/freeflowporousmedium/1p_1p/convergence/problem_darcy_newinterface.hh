@@ -257,6 +257,34 @@ public:
         return { sol[2] };
     }
 
+    /*!
+     * \brief Returns the gradient of the analytical pressure at a given position.
+     * \param globalPos The global position
+     */
+    Dune::FieldVector<GlobalPosition, 1> gradAnalyticalSolution(const GlobalPosition& globalPos) const
+    {
+        Dune::FieldMatrix<Scalar, 3, 2> grad(0.0);
+        using namespace Solution::DarcyStokes;
+        switch (testCase_)
+        {
+            case DarcyStokesTestCase::ShiueExampleOne:
+                grad = ShiueOne::darcyGrad(globalPos); break;
+            case DarcyStokesTestCase::ShiueExampleTwo:
+                grad = ShiueTwo::darcyGrad(globalPos); break;
+            case DarcyStokesTestCase::Rybak:
+                grad = Rybak::darcyGrad(globalPos); break;
+            case DarcyStokesTestCase::Schneider:
+                grad = Schneider::darcyGrad(globalPos); break;
+            case DarcyStokesTestCase::BeaversJoseph:
+                grad = BeaversJoseph::darcyGrad(globalPos); break;
+            default:
+                DUNE_THROW(Dune::InvalidStateException, "Invalid test case");
+        }
+
+        // row 2 is the pressure gradient
+        return { GlobalPosition{grad[2][0], grad[2][1]} };
+    }
+
     //! Get the coupling manager
     const CouplingManager& couplingManager() const
     { return *couplingManager_; }
