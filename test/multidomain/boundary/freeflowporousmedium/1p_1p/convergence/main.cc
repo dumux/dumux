@@ -120,11 +120,15 @@ double computeL2DofError(const GridDiscretization& gridDiscretization, const Sol
     return sqrt(l2error);
 }
 
+//! The order of the quadrature rules for the errors, high enough for the squared errors of the PQ3 spaces
+constexpr int errorQuadratureOrder = 12;
+
 /*!
  * \brief Calculation of the L2 error
  */
 template<class GridDiscretization, class SolutionVector, class ExactSolution>
-double computeL2Error(const GridDiscretization& gridDiscretization, const SolutionVector& x, ExactSolution&& exactSolution, int order = 5)
+double computeL2Error(const GridDiscretization& gridDiscretization, const SolutionVector& x, ExactSolution&& exactSolution,
+                      int order = errorQuadratureOrder)
 {
     using namespace Dumux;
     using Extrusion = Extrusion_t<GridDiscretization>;
@@ -216,8 +220,8 @@ ConvergenceTestErrors printFreeFlowErrors(std::shared_ptr<MomentumProblem> momen
     {
         if constexpr (hasMomentumGradAnalyticalSolution && hasMassGradAnalyticalSolution)
         {
-            const auto [totalVolumeMomentum, momentumErrors] = Dumux::NavierStokesTest::calculateL2AndH1Errors(*momentumProblem, momentumGridVariables, x[momentumIdx]);
-            const auto [totalVolumeMass, massErrors] = Dumux::NavierStokesTest::calculateL2AndH1Errors(*massProblem, massGridVariables, x[massIdx]);
+            const auto [totalVolumeMomentum, momentumErrors] = Dumux::NavierStokesTest::calculateL2AndH1Errors(*momentumProblem, momentumGridVariables, x[momentumIdx], errorQuadratureOrder);
+            const auto [totalVolumeMass, massErrors] = Dumux::NavierStokesTest::calculateL2AndH1Errors(*massProblem, massGridVariables, x[massIdx], errorQuadratureOrder);
 
             const double massL2DofError = computeL2Error(
                 massGridDiscretization, x[massIdx],
@@ -233,7 +237,7 @@ ConvergenceTestErrors printFreeFlowErrors(std::shared_ptr<MomentumProblem> momen
                                             massL2DofError, momentumL2DofError)
                       << std::endl;
 
-            return {{"L2(p_ff)", massErrors[0]}, {"L2(v)", momentumErrors[0]}, {"H1(v)", momentumErrors[1]},
+            return {{"L2(p_ff)", massErrors[0]}, {"H1(p_ff)", massErrors[1]}, {"L2(v)", momentumErrors[0]}, {"H1(v)", momentumErrors[1]},
                     {"L2dof(p_ff)", massL2DofError}, {"L2dof(v)", momentumL2DofError}};
         }
         else
@@ -317,7 +321,8 @@ ConvergenceTestErrors printDarcyL2Error(std::shared_ptr<Problem> problem,
 
     if constexpr (Dumux::DiscretizationMethods::isCVFE<typename GridDiscretization::DiscretizationMethod>)
     {
-        const auto [totalVolume, cvfeL2Error] = NavierStokesTest::calculateL2Error(*problem, gridVariables, x);
+        const auto [totalVolume, cvfeErrors] = NavierStokesTest::calculateL2AndH1Errors(*problem, gridVariables, x, errorQuadratureOrder);
+        const double cvfeL2Error = cvfeErrors[0];
         const double l2dofError = computeL2Error(
             Dumux::gridDiscretization(*problem), x,
             [&](const auto& pos) { return problem->fullAnalyticalSolution(pos)[2/*pressureIdx*/]; }
@@ -329,7 +334,7 @@ ConvergenceTestErrors printDarcyL2Error(std::shared_ptr<Problem> problem,
                     << Fmt::format(", L2dof error = {:.8e}", l2dofError)
                     << std::endl;
 
-        return {{"L2(p_pm)", cvfeL2Error}, {"L2dof(p_pm)", l2dofError}};
+        return {{"L2(p_pm)", cvfeL2Error}, {"H1(p_pm)", cvfeErrors[1]}, {"L2dof(p_pm)", l2dofError}};
     }
     else
     {
