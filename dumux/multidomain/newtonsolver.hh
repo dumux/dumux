@@ -142,6 +142,9 @@ public:
                 this->invokePriVarSwitch_(varsCurrentIter[id], uCurrentIter, id, HasPriVarsSwitch<std::decay_t<decltype(id)>::value>{});
         });
 
+        if (Dune::any_true(priVarsSwitchedInLastIteration_))
+            this->invalidateJacobian();
+
         ParentType::newtonEndStep(varsCurrentIter, uLastIter);
         couplingManager_->updateSolution(Backend::dofs(varsCurrentIter));
     }
@@ -183,6 +186,9 @@ private:
             priVarSwitch.updateDirichletConstraints(problem, gridGeometry, this->assembler().gridVariables(id), sol);
         else // This expects usage of MultiDomainGridVariables
             priVarSwitch.updateDirichletConstraints(problem, gridGeometry, vars[id], sol[id]);
+
+        // the Dirichlet constraints may switch the primary variables
+        this->invalidateJacobian();
     }
 
     /*!
