@@ -400,7 +400,7 @@ private:
     void maybeComputeColors_()
     {
         if (enableMultithreading_)
-            elementSets_ = computeColoring(gridDiscretization()).sets;
+            elementSets_ = computeColoring(gridDiscretization(), getParam<int>("Assembly.Verbosity", 1)).sets;
     }
 
     // reset the residual vector to 0.0
