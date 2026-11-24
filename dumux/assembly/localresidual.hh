@@ -345,6 +345,64 @@ public:
         DUNE_THROW(Dune::NotImplemented, "This model does not implement a fluxIntegral method!");
     }
 
+    /*!
+     * \brief Add the analytic derivatives of the storage term to the element Jacobian
+     *
+     * \param elemJac The element Jacobian, indexed by *local* dof index
+     * \param problem The problem to solve
+     * \param element The DUNE Codim<0> entity the derivatives are computed for
+     * \param elemDisc The element discretization
+     * \param elemVars The variables for all local dofs of the element at the current time level
+     *
+     * Add \f$ \partial/\partial u_j \f$ of everything \ref evalStorage contributes — including its
+     * division by the time step size — into \c elemJac[i][j][eqIdx][pvIdx], for every pair of
+     * local dofs \f$ (i,j) \f$ of this element.
+     *
+     * \note only called for instationary problems, as \ref evalStorage is
+     * \note has to be implemented by the model specific residual class to use DiffMethod::analytic
+     */
+    template<class ElementJacobianMatrix>
+    void addStorageJacobian(ElementJacobianMatrix& elemJac,
+                            const Problem& problem,
+                            const Element& element,
+                            const ElementDiscretization& elemDisc,
+                            const ElementVariables& elemVars) const
+    {
+        DUNE_THROW(Dune::NotImplemented,
+                   "This model does not implement an addStorageJacobian method, which "
+                   "DiffMethod::analytic requires for an instationary problem. "
+                   "Use DiffMethod::numeric instead.");
+    }
+
+    /*!
+     * \brief Add the analytic derivatives of the flux and source terms to the element Jacobian
+     *
+     * \param elemJac The element Jacobian, indexed by *local* dof index
+     * \param problem The problem to solve
+     * \param element The DUNE Codim<0> entity the derivatives are computed for
+     * \param elemDisc The element discretization
+     * \param elemVars The variables for all local dofs of the element at the current time level
+     *
+     * Add \f$ \partial/\partial u_j \f$ of everything \ref evalFluxAndSource contributes into
+     * \c elemJac[i][j][eqIdx][pvIdx]: the fluxes, the negated sources, the boundary flux integrals
+     * and the element integrals a hybrid scheme adds for its Galerkin-tested local dofs. The
+     * assembler zeroes \c elemJac before the call and scatters it afterwards, so only add to it.
+     * The derivatives of the storage term belong in \ref addStorageJacobian.
+     *
+     * \note has to be implemented by the model specific residual class to use DiffMethod::analytic
+     */
+    template<class ElementJacobianMatrix>
+    void addFluxAndSourceJacobian(ElementJacobianMatrix& elemJac,
+                                  const Problem& problem,
+                                  const Element& element,
+                                  const ElementDiscretization& elemDisc,
+                                  const ElementVariables& elemVars) const
+    {
+        DUNE_THROW(Dune::NotImplemented,
+                   "This model does not implement an addFluxAndSourceJacobian method, which "
+                   "DiffMethod::analytic requires. Use DiffMethod::numeric instead.");
+    }
+
     // \}
 
     /*!
