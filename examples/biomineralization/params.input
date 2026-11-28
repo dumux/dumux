@@ -23,7 +23,7 @@ XwClCorr = 0.0 #                         [mol/mol]
 FlowRate = 1.716666666667e-7 #           [m³/s]        The injected flow rate, see Hommel et al. 2015 =10.3/60/1e6 #     = [ml/min] /[s/min] /[ml/m³]
 MassFracTC = 5.8e-7 #                    [kg/kg]       equilibrium with atmospheric CO2 under atmospheric pressure
 ConcentrationNa = 0.0 #                  [kg/m³]       NaCl injected
-ConcentrationCa = 13.530742 #            [kg/m³]       computed from 49 g/l CaCl2*2H2O (molar mass = 147.68g/mol --> 0.33molCa/l, equimolar with urea (20g/l and 60g/mol))
+ConcentrationCa = 13.3586 #              [kg/m³]       computed from 49 g/l CaCl2*2H2O (molar mass = 147.01g/mol --> 0.33molCa/l, equimolar with urea (20g/l and 60.06g/mol))
 ConcentrationUrea = 20 #                 [kg/m³]
 ConcentrationTNH = 3.183840574 #         [kg/m³]       computed from 10 g/l NH4Cl
 ConcentrationO2 = 0.008 #                [kg/m³]

@@ -36,7 +36,7 @@ public:
      * \brief The molar mass in \f$\mathrm{[kg/mol]}\f$ of Urea.
      */
     static Scalar molarMass()
-    { return 0.0606; } // kg/mol
+    { return 0.060056; } // kg/mol
 
 };
 
