@@ -172,8 +172,7 @@ public:
                                   const SubControlVolume& scv,
                                   const VolumeVariables& volVars)
     {
-        storage[energyEqIdx] += volVars.temperature()
-                                * volVars.solidHeatCapacity()
+        storage[energyEqIdx] += volVars.solidInternalEnergy()
                                 * volVars.solidDensity()
                                 * (1.0 - volVars.porosity());
     }

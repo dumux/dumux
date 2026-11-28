@@ -167,6 +167,27 @@ public:
                c2*rho2*volFrac2)/(rho1*volFrac1+rho2*volFrac2);
     }
 
+    /*!
+     * \brief Specific internal energy of the solid phase \f$\mathrm{[J/kg]}\f$.
+     *
+     * The mass-weighted average of the component internal energies, such that the
+     * internal energy times the density is the volume-weighted average of the
+     * component internal energies per volume.
+     */
+    template <class SolidState>
+    static Scalar internalEnergy(const SolidState &solidState)
+    {
+        Scalar u1 = ComponentOne::solidInternalEnergy(solidState.temperature());
+        Scalar u2 = ComponentTwo::solidInternalEnergy(solidState.temperature());
+        Scalar rho1 = ComponentOne::solidDensity(solidState.temperature());
+        Scalar rho2 = ComponentTwo::solidDensity(solidState.temperature());
+        Scalar volFrac1 = solidState.volumeFraction(comp0Idx);
+        Scalar volFrac2 = solidState.volumeFraction(comp1Idx);
+
+        return (u1*rho1*volFrac1+
+               u2*rho2*volFrac2)/(rho1*volFrac1+rho2*volFrac2);
+    }
+
 };
 
 } // end namespace SolidSystems

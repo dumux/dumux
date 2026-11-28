@@ -67,6 +67,9 @@ public:
     //! The heat capacity of the solid phase in \f$\mathrm{[J/(kg*K)}\f$
     Scalar heatCapacity() const { return heatCapacity_; }
 
+    //! The specific internal energy of the solid phase in \f$\mathrm{[J/kg]}\f$
+    Scalar internalEnergy() const { return internalEnergy_; }
+
     //! The thermal conductivity of the solid phase in \f$\mathrm{[[W/(m*K)]}\f$
     Scalar thermalConductivity() const { return thermalConducivity_; }
 
@@ -109,6 +112,7 @@ public:
         density_ = sst.density();
         thermalConducivity_ = sst.thermalConductivity();
         heatCapacity_ = sst.heatCapacity();
+        internalEnergy_ = sst.internalEnergy();
         for (int compIdx = 0; compIdx < numComponents; ++compIdx)
             volumeFraction_[compIdx] = sst.volumeFraction(compIdx);
     }
@@ -138,6 +142,12 @@ public:
     { heatCapacity_ = value; }
 
     /*!
+     * \brief Set the specific internal energy of the solid phase
+     */
+    void setInternalEnergy(Scalar value)
+    { internalEnergy_ = value; }
+
+    /*!
      * \brief Set the volume fraction of a solid component
      */
     void setVolumeFraction(const int compIdx, Scalar value)
@@ -148,6 +158,7 @@ protected:
     Scalar temperature_;
     Scalar volumeFraction_[numComponents];
     Scalar heatCapacity_;
+    Scalar internalEnergy_;
     Scalar thermalConducivity_;
 };
 

@@ -74,6 +74,17 @@ public:
     }
 
     /*!
+     * \brief The specific internal energy \f$\mathrm{[J/kg]}\f$ of solid NaCl.
+     *
+     * The internal energy is zero at 273.15 K, where the enthalpy of the salt in
+     * the enthalpy of brine of Michaelides (1981) \cite michaelides1981 is zero.
+     */
+    static Scalar solidInternalEnergy(Scalar temperature)
+    {
+        return solidHeatCapacity(temperature)*(temperature - 273.15);
+    }
+
+    /*!
      * \brief Thermal conductivity of the component \f$\mathrm{[W/(m*K)]}\f$ as a solid.
      * \param temperature temperature of component in \f$\mathrm{[K]}\f$
      */

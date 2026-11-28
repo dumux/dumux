@@ -87,6 +87,17 @@ int checkSolidSystem()
 
     try
     {
+        val = SolidSystem::internalEnergy(sst);
+    } catch (Dune::NotImplemented&)
+    {
+        collectedWarnings += "warning: SolidSystem::internalEnergy() is not implemented\n";
+    } catch (...)
+    {
+        collectedErrors += "error: SolidSystem::internalEnergy() throws exception!\n";
+    }
+
+    try
+    {
         val = SolidSystem::thermalConductivity(sst);
     } catch (Dune::NotImplemented&)
     {

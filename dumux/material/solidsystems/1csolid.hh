@@ -113,6 +113,19 @@ public:
     template <class SolidState>
     static Scalar heatCapacity(const SolidState &solidState, int compIdx = 0)
     { return heatCapacity(solidState.temperature(), compIdx); }
+
+    /*!
+     * \brief Specific internal energy of the solid \f$\mathrm{[J/kg]}\f$.
+     */
+    static Scalar internalEnergy(Scalar temperature, int compIdx = 0)
+    { return Component::solidInternalEnergy(temperature); }
+
+    /*!
+     * \brief Specific internal energy of the solid \f$\mathrm{[J/kg]}\f$.
+     */
+    template <class SolidState>
+    static Scalar internalEnergy(const SolidState &solidState, int compIdx = 0)
+    { return internalEnergy(solidState.temperature(), compIdx); }
 };
 
 /*!
