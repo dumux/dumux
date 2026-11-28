@@ -629,7 +629,8 @@ public:
      * Chapter 2.1.13 Innere Energie, Wäremekapazität, Enthalpie \cite A3:class:2001 <BR>
      *
      * Formula (2.42):
-     * the specific enthalpy of a gasphase result from the sum of (enthalpies*mass fraction) of the components
+     * the specific enthalpy of a gasphase result from the sum of (enthalpies*mass fraction) of the components,
+     * with the component enthalpies at their partial pressures.
      *
      *  \todo This system neglects the contribution of gas-molecules in the liquid phase.
      *        This contribution is probably not big. Somebody would have to find out the enthalpy of solution for this system. ...
@@ -645,8 +646,12 @@ public:
             return H2O::liquidEnthalpy(T, p);
 
         else if (phaseIdx == gasPhaseIdx)
-            return H2O::gasEnthalpy(T, p)*fluidState.massFraction(gasPhaseIdx, H2OIdx)
-                   + Air::gasEnthalpy(T, p)*fluidState.massFraction(gasPhaseIdx, AirIdx);
+        {
+            const Scalar XH2O = fluidState.massFraction(gasPhaseIdx, H2OIdx);
+            const Scalar XAir = fluidState.massFraction(gasPhaseIdx, AirIdx);
+            return XH2O*H2O::gasEnthalpy(T, fluidState.partialPressure(gasPhaseIdx, H2OIdx))
+                   + XAir*Air::gasEnthalpy(T, fluidState.partialPressure(gasPhaseIdx, AirIdx));
+        }
 
         DUNE_THROW(Dune::InvalidStateException, "Invalid phase index " << phaseIdx);
     }
@@ -675,11 +680,11 @@ public:
         {
             if (componentIdx == H2OIdx)
             {
-                return H2O::gasEnthalpy(T, p);
+                return H2O::gasEnthalpy(T, fluidState.partialPressure(gasPhaseIdx, H2OIdx));
             }
             else if (componentIdx == AirIdx)
             {
-                return Air::gasEnthalpy(T, p);
+                return Air::gasEnthalpy(T, fluidState.partialPressure(gasPhaseIdx, AirIdx));
             }
             DUNE_THROW(Dune::InvalidStateException, "Invalid component index " << componentIdx);
         }

@@ -469,10 +469,10 @@ public:
             return HeavyOil::liquidEnthalpy(fluidState.temperature(phaseIdx), fluidState.pressure(phaseIdx));
         }
         else if (phaseIdx == gPhaseIdx) {  // gas phase enthalpy depends strongly on composition
-            Scalar hgc = HeavyOil::gasEnthalpy(fluidState.temperature(phaseIdx),
-                                           fluidState.pressure(phaseIdx));
-            Scalar hgw = H2O::gasEnthalpy(fluidState.temperature(phaseIdx),
-                                          fluidState.pressure(phaseIdx));
+            const Scalar T = fluidState.temperature(phaseIdx);
+            const Scalar pg = fluidState.pressure(phaseIdx);
+            Scalar hgc = HeavyOil::gasEnthalpy(T, fluidState.moleFraction(gPhaseIdx, NAPLIdx)*pg);
+            Scalar hgw = H2O::gasEnthalpy(T, fluidState.moleFraction(gPhaseIdx, H2OIdx)*pg);
 
             Scalar result = 0;
             result += hgw * fluidState.massFraction(gPhaseIdx, H2OIdx);
@@ -514,9 +514,9 @@ public:
         else if (phaseIdx == gPhaseIdx)
         {
             if (componentIdx == H2OIdx)
-                return H2O::gasEnthalpy(T, p);
+                return H2O::gasEnthalpy(T, fluidState.moleFraction(gPhaseIdx, H2OIdx)*p);
             else if (componentIdx == NAPLIdx)
-                return HeavyOil::gasEnthalpy(T, p);
+                return HeavyOil::gasEnthalpy(T, fluidState.moleFraction(gPhaseIdx, NAPLIdx)*p);
             DUNE_THROW(Dune::InvalidStateException, "Invalid component index " << componentIdx);
         }
         DUNE_THROW(Dune::InvalidStateException, "Invalid phase index " << phaseIdx);
