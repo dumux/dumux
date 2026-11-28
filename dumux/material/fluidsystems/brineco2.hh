@@ -452,9 +452,10 @@ public:
             else if (compIdx == CO2Idx)
                 return (xgCO2/xlCO2)*(pg/pl);
 
-            // NaCl is assumed to stay in the liquid!
+            // NaCl stays in the liquid phase. The coefficient is not zero such that the
+            // composition of the liquid can be computed from the gas phase composition.
             else if (!useConstantSalinity && compIdx == NaClIdx)
-                return 0.0;
+                return 1e-10;
 
             DUNE_THROW(Dune::InvalidStateException, "Invalid component index.");
         }

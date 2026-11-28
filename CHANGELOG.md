@@ -137,6 +137,11 @@ segment could intersect a convex polygon in 2D that it misses, and a segment nev
 elements). The intersections of polygons and polyhedra no longer allocate heap memory for the edges and faces of the
 geometries, the intersections of a segment with a polygon or a polyhedron no longer allocate heap memory at all, and
 `intersectingEntities` no longer copies the geometries of entity sets that store them (e.g. `GeometriesEntitySet`).
+- __Fluid systems__: The fugacity coefficient of NaCl in the liquid phase of `BrineAir` and of `BrineCO2` with variable
+salinity is 1e-10 instead of 0. The composition of the liquid phase computed from the composition of the gas phase
+(`ComputeFromReferencePhase`, e.g. in the gas-only state of the 2pnc and 2pncmin models) was NaN with `BrineAir` and zero
+with `BrineCO2`. NaCl stays in the liquid phase: in equilibrium, its mole fraction in the gas phase is of the order of 1e-10
+times the one in the liquid phase.
 
 ### Immediate interface changes not allowing/requiring a deprecation period:
 - __Navier-Stokes__: The advective momentum flux of the control-volume finite element momentum model upwinds the momentum

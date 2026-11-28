@@ -479,9 +479,10 @@ public:
             else if (compIdx == AirIdx)
                 return BinaryCoeff::H2O_Air::henry(T)/p;
 
-            // we assume nacl always stays in the liquid phase
+            // NaCl stays in the liquid phase. The coefficient is not zero such that the
+            // composition of the liquid can be computed from the gas phase composition.
             else
-                return 0.0;
+                return 1e-10;
         }
 
         DUNE_THROW(Dune::InvalidStateException, "Invalid phase index " << phaseIdx);
