@@ -11,6 +11,7 @@
  */
 #include <config.h>
 
+#include <cmath>
 #include <cstddef>
 #include <iostream>
 #include <optional>
@@ -87,6 +88,8 @@ int main (int argc, char *argv[])
         if(0 != testForwardIterator(range.begin(), range.end(), op))
             DUNE_THROW(Dune::Exception, "Iterator does not fulfill the forward iterator concept");
 
+        const Scalar elementVolume = element.geometry().volume();
+        Scalar nonOverlappingVolume = 0.0;
         for (auto&& scv : scvs(fvGeometry))
         {
             std::cout << "-- scv " << scv.localDofIndex() << " center at: " << scv.center() << " , volume: " << scv.volume()
@@ -97,8 +100,17 @@ int main (int argc, char *argv[])
                 const auto geo = fvGeometry.geometry(scv);
                 if ((geo.center()-scv.center()).two_norm() > 1e-14)
                     DUNE_THROW(Dune::Exception, "Center of scv-geometry and scv do not match! " << geo.center() << ", " << scv.center());
+                nonOverlappingVolume += scv.volume();
             }
+            // the octahedron spanned by the face centers of a parallelepiped has a sixth of its volume
+            else if (std::abs(scv.volume() - elementVolume/6.0) > 1e-14*elementVolume)
+                DUNE_THROW(Dune::Exception, "Volume of the overlapping scv " << scv.volume()
+                            << " is not a sixth of the element volume " << elementVolume);
         }
+
+        if (std::abs(nonOverlappingVolume - elementVolume) > 1e-14*elementVolume)
+            DUNE_THROW(Dune::Exception, "Non-overlapping scvs do not partition the element: volume "
+                        << nonOverlappingVolume << " instead of " << elementVolume);
 
         auto range2 = scvfs(fvGeometry);
         Detail::NoopFunctor<SubControlVolumeFace> op2;

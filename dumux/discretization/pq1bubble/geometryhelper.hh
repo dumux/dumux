@@ -443,13 +443,13 @@ public:
     }
 
 private:
+    // The corners are the centers of the hexahedron faces 0, 2, 3, 1, 4, 5, so p[0]-p[3], p[1]-p[2] and p[4]-p[5]
+    // are the diagonals of the octahedron. Its volume, the sum of the four tetrahedra around one diagonal,
+    // is a sixth of the triple product of the diagonals.
     Scalar octahedronVolume_(const ScvCornerStorage& p) const
     {
         using std::abs;
-        return 1.0/6.0 * (
-            abs(Dumux::tripleProduct(p[4]-p[0], p[1]-p[0], p[2]-p[0]))
-            + abs(Dumux::tripleProduct(p[5]-p[0], p[1]-p[0], p[2]-p[0]))
-        );
+        return 1.0/6.0 * abs(Dumux::tripleProduct(p[3]-p[0], p[2]-p[1], p[5]-p[4]));
     }
 
     typename Element::Geometry geo_;
