@@ -14,6 +14,9 @@
 #ifndef DUMUX_PARALLEL_PARALLEL_FOR_HH
 #define DUMUX_PARALLEL_PARALLEL_FOR_HH
 
+#include <atomic>
+#include <exception>
+
 #include <dumux/parallel/multithreading.hh>
 
 #if DUMUX_HAVE_CPP_PARALLEL_ALGORITHMS
@@ -38,6 +41,40 @@ namespace Dumux::Detail {
 // This should be specialized for different ExecutionBackends
 template<class FunctorType, class ExecutionBackend>
 class ParallelFor;
+
+// Exceptions must not leave an OpenMP parallel region or an element access function
+// of a parallel algorithm (std::terminate is called). This keeps the first exception
+// thrown by a task, skips the remaining tasks and rethrows it after the parallel region.
+class ParallelForExceptionHandler
+{
+public:
+    template<class FunctorType>
+    void run(const FunctorType& functor, const std::size_t i) noexcept
+    {
+        if (failed_.load(std::memory_order_relaxed))
+            return;
+
+        try
+        {
+            functor(i);
+        }
+        catch (...)
+        {
+            if (!failed_.exchange(true))
+                exception_ = std::current_exception();
+        }
+    }
+
+    void rethrowIfFailed() const
+    {
+        if (exception_)
+            std::rethrow_exception(exception_);
+    }
+
+private:
+    std::atomic<bool> failed_ = false;
+    std::exception_ptr exception_;
+};
 
 
 // Serial backend implementation
@@ -70,7 +107,10 @@ public:
 
     void execute() const
     {
-        std::for_each(std::execution::par_unseq, range_.begin(), range_.end(), functor_);
+        ParallelForExceptionHandler handler;
+        std::for_each(std::execution::par_unseq, range_.begin(), range_.end(),
+                      [&](const std::size_t i){ handler.run(functor_, i); });
+        handler.rethrowIfFailed();
     }
 
 private:
@@ -111,7 +151,10 @@ public:
 
     void execute() const
     {
-        Kokkos::parallel_for(count_, [&](const std::size_t i){ functor_(i); });
+        ParallelForExceptionHandler handler;
+        Kokkos::parallel_for(count_, [&](const std::size_t i){ handler.run(functor_, i); });
+        Kokkos::fence();
+        handler.rethrowIfFailed();
     }
 
 private:
@@ -132,9 +175,11 @@ public:
 
     void execute() const
     {
+        ParallelForExceptionHandler handler;
         #pragma omp parallel for
         for (std::size_t i = 0; i < count_; ++i)
-            functor_(i);
+            handler.run(functor_, i);
+        handler.rethrowIfFailed();
     }
 
 private:
