@@ -512,12 +512,11 @@ public:
             return NAPL::liquidEnthalpy(fluidState.temperature(phaseIdx), fluidState.pressure(phaseIdx));
         }
         else if (phaseIdx == gPhaseIdx) {  // gas phase enthalpy depends strongly on composition
-            Scalar hgc = NAPL::gasEnthalpy(fluidState.temperature(phaseIdx),
-                                           fluidState.pressure(phaseIdx));
-            Scalar hgw = H2O::gasEnthalpy(fluidState.temperature(phaseIdx),
-                                          fluidState.pressure(phaseIdx));
-            // pressure is only a dummy here (not dependent on pressure, just temperature)
-            Scalar hga = Air::gasEnthalpy(fluidState.temperature(phaseIdx), fluidState.pressure(phaseIdx));
+            const Scalar T = fluidState.temperature(phaseIdx);
+            const Scalar pg = fluidState.pressure(phaseIdx);
+            Scalar hgc = NAPL::gasEnthalpy(T, fluidState.moleFraction(gPhaseIdx, NAPLIdx)*pg);
+            Scalar hgw = H2O::gasEnthalpy(T, fluidState.moleFraction(gPhaseIdx, H2OIdx)*pg);
+            Scalar hga = Air::gasEnthalpy(T, fluidState.moleFraction(gPhaseIdx, AirIdx)*pg);
 
             Scalar result = 0;
             result += hgw * fluidState.massFraction(gPhaseIdx, H2OIdx);
@@ -564,11 +563,11 @@ public:
         else if (phaseIdx == gPhaseIdx)
         {
             if (componentIdx == H2OIdx)
-                return H2O::gasEnthalpy(T, p);
+                return H2O::gasEnthalpy(T, fluidState.moleFraction(gPhaseIdx, H2OIdx)*p);
             else if (componentIdx == NAPLIdx)
-                return NAPL::gasEnthalpy(T, p);
+                return NAPL::gasEnthalpy(T, fluidState.moleFraction(gPhaseIdx, NAPLIdx)*p);
             else if (componentIdx == AirIdx)
-                return Air::gasEnthalpy(T,p);
+                return Air::gasEnthalpy(T, fluidState.moleFraction(gPhaseIdx, AirIdx)*p);
             DUNE_THROW(Dune::InvalidStateException, "Invalid component index " << componentIdx);
         }
         DUNE_THROW(Dune::InvalidStateException, "Invalid phase index " << phaseIdx);

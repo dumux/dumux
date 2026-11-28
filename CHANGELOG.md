@@ -162,6 +162,12 @@ bar for a gas of steam and air with a steam mole fraction of 0.9. The ideal-gas 
 unchanged. The molar density of the liquid phase with the policies `useH2ODensityAsLiquidMixtureDensity` and
 `useBrineDensityAsLiquidMixtureDensity` and of the gas phase of `BrineCO2` with `useCO2GasDensityAsGasMixtureDensity` is
 computed in the same way; before, it ignored the composition of the phase.
+- __Fluid systems__: The enthalpy of the gas phase and the component enthalpies in the gas phase of `BrineAir`, `BrineCO2`,
+`H2OAir`, `H2OAirMesitylene`, `H2OAirXylene`, `H2OHeavyOil`, `H2ON2`, `H2ON2O2` and `H2ON2Kinetic` evaluate each component at
+its partial pressure, like the gas density. Before, all components were evaluated at the gas pressure. For water vapor
+above its vapor pressure, `Components::H2O` returns a linear extrapolation from the vapor pressure, which gave 2.634 instead
+of 2.646 MJ/kg for water vapor at 0.3 bar in air at 1 bar and 80 °C, and -0.38 instead of 2.59 MJ/kg for water vapor at
+0.1 bar in CO2 at 100 bar and 50 °C. The enthalpies of air, nitrogen, oxygen and the NAPL vapors do not depend on the pressure.
 
 ### Deprecated properties/classes/functions/files, to be removed after 3.11:
 

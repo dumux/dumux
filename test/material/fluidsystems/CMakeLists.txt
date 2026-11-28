@@ -6,3 +6,6 @@ dumux_add_test(SOURCES test_fluidsystems.cc
 
 dumux_add_test(SOURCES test_fluidsystems_molardensity.cc
               LABELS unit material)
+
+dumux_add_test(SOURCES test_fluidsystems_gasenthalpy.cc
+              LABELS unit material)

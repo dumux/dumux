@@ -69,9 +69,9 @@ public:
             case ParentType::gasPhaseIdx:
                 switch(compIdx) {
                     case ParentType::H2OIdx:
-                        return ParentType::H2O::gasEnthalpy(T, p);
+                        return ParentType::H2O::gasEnthalpy(T, fluidState.partialPressure(phaseIdx, compIdx));
                     case ParentType::N2Idx:
-                        return ParentType::N2::gasEnthalpy(T, p);
+                        return ParentType::N2::gasEnthalpy(T, fluidState.partialPressure(phaseIdx, compIdx));
                     default:
                         DUNE_THROW(Dune::NotImplemented, "wrong index");
                 }

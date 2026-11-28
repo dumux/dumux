@@ -585,10 +585,10 @@ public:
             // "partial specific enthalpies" of the components.
             Scalar hH2O =
                 fluidState.massFraction(gasPhaseIdx, H2OIdx)
-                * H2O::gasEnthalpy(T, p);
+                * H2O::gasEnthalpy(T, fluidState.partialPressure(gasPhaseIdx, H2OIdx));
             Scalar hN2 =
                 fluidState.massFraction(gasPhaseIdx, N2Idx)
-                * N2::gasEnthalpy(T, p);
+                * N2::gasEnthalpy(T, fluidState.partialPressure(gasPhaseIdx, N2Idx));
             return hH2O + hN2;
         }
     }
@@ -619,9 +619,9 @@ public:
         else if (phaseIdx == gasPhaseIdx)
         {
             if (componentIdx == H2OIdx)
-                return H2O::gasEnthalpy(T, p);
+                return H2O::gasEnthalpy(T, fluidState.partialPressure(gasPhaseIdx, H2OIdx));
             else if (componentIdx == N2Idx)
-                return N2::gasEnthalpy(T, p);
+                return N2::gasEnthalpy(T, fluidState.partialPressure(gasPhaseIdx, N2Idx));
             else
                 DUNE_THROW(Dune::InvalidStateException, "Invalid component index " << componentIdx);
         }
