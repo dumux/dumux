@@ -23,6 +23,7 @@
 #include <dumux/common/concepts/ipdata_.hh>
 
 #include <dumux/discretization/cvfe/localdof.hh>
+#include <dumux/discretization/pq1bubble/overlappingscvfupwind.hh>
 
 #include <dumux/discretization/extrusion.hh>
 
@@ -113,7 +114,9 @@ public:
      *
      * By default, the momentum density is upwinded, with the density at the dof of each side.
      * With `Flux.UpwindMomentumDensity = false`, the density at the interpolation point multiplies
-     * the upwinded velocity instead.
+     * the upwinded velocity instead. On overlapping sub-control volume faces, the transported
+     * momentum density or velocity is reconstructed from the upwind side (overlappingScvfUpwindValue)
+     * and does not depend on `Flux.UpwindWeight`.
      */
     template<class Context>
     NumEqVector advectiveMomentumFlux(const Context& context) const
@@ -141,8 +144,24 @@ public:
         static const bool upwindMomentumDensity
             = getParamFromGroup<bool>(context.problem().paramGroup(), "Flux.UpwindMomentumDensity", true);
 
+        bool overlapping = false;
+        if constexpr (requires { scvf.isOverlapping(); })
+            overlapping = scvf.isOverlapping();
+
         NumEqVector advectiveTermIntegrand;
-        if (upwindMomentumDensity)
+        if (overlapping && upwindMomentumDensity)
+        {
+            const auto momentum = [&](const auto& localDof)
+            { return NumEqVector(context.problem().density(context.element(), elemDisc, ipData(elemDisc, localDof))*elemVars[localDof.index()].velocity()); };
+            advectiveTermIntegrand = vn * overlappingScvfUpwindValue(elemDisc, scvf, vn > 0, momentum);
+        }
+        else if (overlapping)
+        {
+            const Scalar density = context.problem().density(context.element(), elemDisc, fluxVarCache.ipData());
+            const auto velocity = [&](const auto& localDof) { return NumEqVector(elemVars[localDof.index()].velocity()); };
+            advectiveTermIntegrand = density*vn * overlappingScvfUpwindValue(elemDisc, scvf, vn > 0, velocity);
+        }
+        else if (upwindMomentumDensity)
         {
             const NumEqVector insideMomentum = context.problem().density(context.element(), elemDisc, ipData(elemDisc, insideScv))*insideVars.velocity();
             const NumEqVector outsideMomentum = context.problem().density(context.element(), elemDisc, ipData(elemDisc, outsideScv))*outsideVars.velocity();

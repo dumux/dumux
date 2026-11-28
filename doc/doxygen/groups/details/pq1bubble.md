@@ -9,3 +9,8 @@ the bubble scheme uses basis functions enriched by a bubble function. The scheme
 The additional degree of freedom at the element center is used to ensure stability, for example in the case
 of velocity spaces for the Stokes problem. An additional overlapping control volume is introduced for
 the element degree of freedom.
+
+The faces of the overlapping control volume only enter the balance of the element degree of freedom.
+`Dumux::overlappingScvfUpwindValue` reconstructs the value transported over such a face from the upwind side
+such that it is exact for fields that are linear in space. The Navier-Stokes momentum model uses it for the
+advective momentum flux.

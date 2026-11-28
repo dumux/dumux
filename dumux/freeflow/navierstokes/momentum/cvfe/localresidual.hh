@@ -28,6 +28,7 @@
 #include <dumux/discretization/fem/interpolationpointdata.hh>
 #include <dumux/discretization/cvfe/interpolationpointdata.hh>
 #include <dumux/discretization/cvfe/quadraturerules.hh>
+#include <dumux/discretization/pq1bubble/overlappingscvfupwind.hh>
 
 #include <dumux/freeflow/navierstokes/momentum/cvfe/flux.hh>
 #include <dumux/freeflow/navierstokes/momentum/cvfe/felocalresidual.hh>
@@ -294,7 +295,8 @@ public:
             FluxTerms::pressureFluxTerm(problem, element, elemDisc, faceIpData).usmv(qpData.weight(), normal, flux);
         }
 
-        // the transported momentum is upwinded on the integrated volume flux over the face
+        // the transported momentum is upwinded on the integrated volume flux over the face,
+        // on overlapping faces it is reconstructed from the upwind side
         if (problem.enableInertiaTerms())
         {
             static const auto upwindWeight = getParamFromGroup<Scalar>(problem.paramGroup(), "Flux.UpwindWeight");
@@ -308,8 +310,23 @@ public:
             const bool insideIsUpwind = velocityIntegral*scvf.unitOuterNormal() > 0;
             const auto faceIpData = ipData(elemDisc, scvf);
 
+            bool overlapping = false;
+            if constexpr (requires { scvf.isOverlapping(); })
+                overlapping = scvf.isOverlapping();
+
             GlobalPosition momentum(0.0);
-            if (upwindMomentumDensity)
+            if (overlapping && upwindMomentumDensity)
+            {
+                const auto dofMomentum = [&](const auto& localDof)
+                { return GlobalPosition(problem.density(element, elemDisc, ipData(elemDisc, localDof))*elemVars[localDof.index()].velocity()); };
+                momentum = overlappingScvfUpwindValue(elemDisc, scvf, insideIsUpwind, dofMomentum);
+            }
+            else if (overlapping)
+            {
+                const auto dofVelocity = [&](const auto& localDof) { return GlobalPosition(elemVars[localDof.index()].velocity()); };
+                momentum = problem.density(element, elemDisc, faceIpData)*overlappingScvfUpwindValue(elemDisc, scvf, insideIsUpwind, dofVelocity);
+            }
+            else if (upwindMomentumDensity)
             {
                 // momentum densities at the dofs of both sides, each with the density at its own dof
                 const GlobalPosition insideMomentum = problem.density(element, elemDisc, ipData(elemDisc, insideScv))*insideVars.velocity();
