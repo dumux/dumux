@@ -167,6 +167,27 @@ public:
                c2*rho2*volFrac2)/(rho1*volFrac1+rho2*volFrac2);
     }
 
+    /*!
+     * \brief Specific enthalpy of the solid phase \f$\mathrm{[J/kg]}\f$.
+     *
+     * The mass-weighted average of the component enthalpies, such that the
+     * enthalpy times the density is the volume-weighted average of the
+     * component enthalpies per volume.
+     */
+    template <class SolidState>
+    static Scalar enthalpy(const SolidState &solidState)
+    {
+        Scalar h1 = ComponentOne::solidEnthalpy(solidState.temperature());
+        Scalar h2 = ComponentTwo::solidEnthalpy(solidState.temperature());
+        Scalar rho1 = ComponentOne::solidDensity(solidState.temperature());
+        Scalar rho2 = ComponentTwo::solidDensity(solidState.temperature());
+        Scalar volFrac1 = solidState.volumeFraction(comp0Idx);
+        Scalar volFrac2 = solidState.volumeFraction(comp1Idx);
+
+        return (h1*rho1*volFrac1+
+               h2*rho2*volFrac2)/(rho1*volFrac1+rho2*volFrac2);
+    }
+
 };
 
 } // end namespace SolidSystems

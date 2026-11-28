@@ -95,8 +95,7 @@ public:
         // heat conduction for the fluid phases
         for(int sPhaseIdx = 0; sPhaseIdx<numEnergyEqSolid; ++sPhaseIdx)
         {
-            storage[energyEqSolidIdx+sPhaseIdx] += volVars.temperatureSolid()
-                                                   * volVars.solidHeatCapacity()
+            storage[energyEqSolidIdx+sPhaseIdx] += volVars.solidEnthalpy()
                                                    * volVars.solidDensity()
                                                    * (1.0 - volVars.porosity());
         }

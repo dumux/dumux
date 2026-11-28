@@ -87,6 +87,17 @@ int checkSolidSystem()
 
     try
     {
+        val = SolidSystem::enthalpy(sst);
+    } catch (Dune::NotImplemented&)
+    {
+        collectedWarnings += "warning: SolidSystem::enthalpy() is not implemented\n";
+    } catch (...)
+    {
+        collectedErrors += "error: SolidSystem::enthalpy() throws exception!\n";
+    }
+
+    try
+    {
         val = SolidSystem::thermalConductivity(sst);
     } catch (Dune::NotImplemented&)
     {

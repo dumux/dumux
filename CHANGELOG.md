@@ -155,6 +155,13 @@ identified degrees of freedom (`std::vector` for box, pq1bubble, pq2, pq3 and fi
 capacities of its components. Before, it was the volume-weighted average, and the energy stored in the solid, which is
 the heat capacity times the density times the solid volume fraction, was not the sum of the energies stored in the
 components if they differ in density.
+- __Solid energy__: The energy stored in the solid phase is its specific enthalpy times its density times the solid
+volume fraction. Solid components provide `solidEnthalpy(temperature)`, by default the specific heat capacity times the
+temperature as before, solid systems and solid states provide `enthalpy`, and the volume variables of the non-isothermal
+models provide `solidEnthalpy()`. The enthalpy of solid NaCl (`Components::NaCl`) is zero at 273.15 K, the reference state
+of the salt in the enthalpy of brine. Before, the solid energy of NaCl was zero at 0 K: NaCl precipitating from brine
+(2pncmin) took 236 kJ/kg, its heat capacity times 273.15 K, from the fluids and the rock, and the enthalpy of solution
+of NaCl in water had the wrong sign.
 
 ### Deprecated properties/classes/functions/files, to be removed after 3.11:
 
@@ -166,6 +173,9 @@ which returns a range of all periodically identified degrees of freedom. Grid ge
 or a single-index `periodicDofMap()` still work with the assemblers and trigger a deprecation warning.
 - __Multidomain__: `setTimeManager` of `MultiDomainFVAssembler` and `Experimental::MultiDomainAssembler` is deprecated and will be removed after release 3.11. Use `setTimeLoop`, like for the single-domain assemblers.
 - __Embedded coupling__: `Embedded1d3dCouplingManagerBase::lowDimVolume`, `lowDimVolumeFraction` and `computeLowDimVolumeFractions` are deprecated and will be removed after release 3.11. They are not a general implementation: the volume of the cylinder around a segment is counted in full in each bulk element containing the segment (so several times for a segment on a face or an edge) and is not counted in the bulk elements that the cylinder reaches beyond the segment. The values are unchanged during the deprecation period. Use `EmbeddedCoupling::lowDimVolumePerBulkElement` from `dumux/multidomain/embedded/lowdimvolume.hh`.
+- __Solid energy__: Solid systems used in non-isothermal models have to provide `enthalpy(solidState)`. Without it, the
+specific enthalpy of the solid is its heat capacity times its temperature, as before, and a deprecation warning is issued.
+This fallback will be removed after release 3.11.
 
 ### Removed
 - __FreeFlow__: The previous implementation of the staggered grid is moved to the new dumux-repository [dumux-old-staggered](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux-old-staggered). A newer implementation (introduced in DuMu<sup>x</sup> 3.5) of the staggered grid using the coupling manager is still available on [dumux](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux). While the newer implementation covers most of the models that were previously implemented for the old-staggered, turbulence models and higher order schemes are currently only available on [dumux-old-staggered](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux-old-staggered).

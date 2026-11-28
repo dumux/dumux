@@ -72,6 +72,17 @@ public:
         DUNE_THROW(Dune::NotImplemented, "solidHeatCapacity(t)");
     }
 
+    /*!
+     * \brief Specific enthalpy of the component \f$\mathrm{[J/kg]}\f$ as a solid.
+     *
+     * The default is the specific heat capacity times the temperature.
+     *
+     * \param temperature temperature of component in \f$\mathrm{[K]}\f$
+     */
+    template<class C = Component>
+    static Scalar solidEnthalpy(Scalar temperature)
+    { return C::solidHeatCapacity(temperature)*temperature; }
+
 };
 
 } // end namespace Dumux::Components

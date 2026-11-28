@@ -58,8 +58,7 @@ public:
                                const VolumeVariables& volVars) const
     {
         NumEqVector storage;
-        storage[0] = volVars.temperatureSolid()
-                     * volVars.solidHeatCapacity()
+        storage[0] = volVars.solidEnthalpy()
                      * volVars.solidDensity()
                      * (1.0 - volVars.porosity());
 

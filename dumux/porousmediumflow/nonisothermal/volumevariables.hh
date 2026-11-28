@@ -54,6 +54,25 @@ struct isInertSolidPhase : public std::false_type {};
 template<class Scalar, class Component>
 struct isInertSolidPhase<SolidSystems::InertSolidPhase<Scalar, Component>> : public std::true_type {};
 
+template <class SolidSystem, class SolidState>
+using SolidSystemEnthalpyDetector = decltype(SolidSystem::enthalpy(std::declval<const SolidState&>()));
+
+template<class SolidSystem, class SolidState>
+[[deprecated("Solid systems have to implement enthalpy(solidState). Until then, the specific enthalpy of the solid is "
+             "its heat capacity times its temperature. This fallback will be removed after release 3.11.")]]
+auto solidEnthalpyFromHeatCapacity(const SolidState& solidState)
+{ return solidState.heatCapacity()*solidState.temperature(); }
+
+//! The specific enthalpy of the solid phase described by a solid state with heat capacity and temperature
+template<class SolidSystem, class SolidState>
+auto solidEnthalpy(const SolidState& solidState)
+{
+    if constexpr (Dune::Std::is_detected<SolidSystemEnthalpyDetector, SolidSystem, SolidState>::value)
+        return SolidSystem::enthalpy(solidState);
+    else
+        return solidEnthalpyFromHeatCapacity<SolidSystem>(solidState);
+}
+
 } // end namespace Detail
 #endif
 
@@ -211,6 +230,11 @@ public:
         Scalar cs = solidHeatCapacity_(elemSol, problem, element, scv, solidState);
         solidState.setHeatCapacity(cs);
 
+        if constexpr (Detail::hasSolidHeatCapacity<typename Problem::SpatialParams, Element, Scv, ElemSol, SolidState>())
+            solidState.setEnthalpy(cs*solidState.temperature());
+        else
+            solidState.setEnthalpy(Detail::solidEnthalpy<SolidSystem>(solidState));
+
         Scalar rhos = solidDensity_(elemSol, problem, element, scv, solidState);
         solidState.setDensity(rhos);
 
@@ -285,6 +309,13 @@ public:
      */
     Scalar solidHeatCapacity() const
     { return asImp_().solidState().heatCapacity(); }
+
+    /*!
+     * \brief Returns the specific enthalpy \f$\mathrm{[J/kg]}\f$ of the rock matrix in
+     *        the sub-control volume.
+     */
+    Scalar solidEnthalpy() const
+    { return asImp_().solidState().enthalpy(); }
 
     /*!
      * \brief Returns the mass density \f$\mathrm{[kg/m^3]}\f$ of the rock matrix in

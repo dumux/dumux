@@ -81,6 +81,11 @@ public:
         Scalar cs = solidHeatCapacity_(elemSol, problem, element, scv, solidState);
         solidState.setHeatCapacity(cs);
 
+        if constexpr (Detail::hasSolidHeatCapacity<typename Problem::SpatialParams, Element, Scv, ElemSol, SolidState>())
+            solidState.setEnthalpy(cs*solidState.temperature());
+        else
+            solidState.setEnthalpy(Detail::solidEnthalpy<SolidSystem>(solidState));
+
         Scalar rhos = solidDensity_(elemSol, problem, element, scv, solidState);
         solidState.setDensity(rhos);
 
@@ -106,6 +111,13 @@ public:
      */
     Scalar solidHeatCapacity() const
     { return solidState_.heatCapacity(); }
+
+    /*!
+     * \brief Returns the specific enthalpy \f$\mathrm{[J/kg]}\f$ of the rock matrix in
+     *        the sub-control volume.
+     */
+    Scalar solidEnthalpy() const
+    { return solidState_.enthalpy(); }
 
     /*!
      * \brief Returns the mass density \f$\mathrm{[kg/m^3]}\f$ of the rock matrix in

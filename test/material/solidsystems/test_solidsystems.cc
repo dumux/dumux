@@ -7,7 +7,8 @@
 /*!
  * \file
  * \brief This test makes sure that the programming interface is
- *        observed by all solid systems.
+ *        observed by all solid systems, and that the heat capacities and enthalpies
+ *        of the solid systems are consistent with those of their components.
  */
 
 #include <config.h>
@@ -27,7 +28,11 @@
 #include <dumux/material/components/cao2h2.hh>
 #include <dumux/material/components/granite.hh>
 #include <dumux/material/components/nacl.hh>
+#include <dumux/material/components/h2o.hh>
 #include <dumux/material/components/solid.hh>
+
+#include <dumux/material/fluidstates/compositional.hh>
+#include <dumux/material/fluidsystems/brine.hh>
 
 #include <dumux/material/solidstates/compositionalsolidstate.hh>
 
@@ -57,6 +62,93 @@ int checkCompositionalHeatCapacity(Scalar volFrac0, Scalar volFrac1)
     std::cout << "heat capacity per volume of " << SolidSystem::componentName(SolidSystem::comp0Idx)
               << " (volume fraction " << volFrac0 << ") and " << SolidSystem::componentName(SolidSystem::comp1Idx)
               << " (volume fraction " << volFrac1 << "): " << actual << " instead of " << expected << std::endl;
+    return 1;
+}
+
+//! Returns 1 if the enthalpy times the density of the solid phase is not
+//! the volume average of the enthalpies per volume of its components
+template<class Scalar, class SolidSystem>
+int checkCompositionalEnthalpy(Scalar volFrac0, Scalar volFrac1)
+{
+    using Component0 = typename SolidSystem::ComponentOne;
+    using Component1 = typename SolidSystem::ComponentTwo;
+
+    CompositionalSolidState<Scalar, SolidSystem> solidState;
+    const Scalar temperature = 293.15;
+    solidState.setTemperature(temperature);
+    solidState.setVolumeFraction(SolidSystem::comp0Idx, volFrac0);
+    solidState.setVolumeFraction(SolidSystem::comp1Idx, volFrac1);
+
+    const Scalar expected = volFrac0*Component0::solidDensity(temperature)*Component0::solidEnthalpy(temperature)
+                            + volFrac1*Component1::solidDensity(temperature)*Component1::solidEnthalpy(temperature);
+    const Scalar actual = (volFrac0 + volFrac1)*SolidSystem::density(solidState)*SolidSystem::enthalpy(solidState);
+
+    if (std::abs(actual - expected) < 1e-12*std::abs(expected))
+        return 0;
+
+    std::cout << "enthalpy per volume of " << SolidSystem::componentName(SolidSystem::comp0Idx)
+              << " (volume fraction " << volFrac0 << ") and " << SolidSystem::componentName(SolidSystem::comp1Idx)
+              << " (volume fraction " << volFrac1 << "): " << actual << " instead of " << expected << std::endl;
+    return 1;
+}
+
+//! Returns 1 if the enthalpy change of the solid between two temperatures is not
+//! the heat capacity times the temperature difference (for a constant heat capacity)
+template<class Scalar, class SolidSystem>
+int checkEnthalpyAndHeatCapacity()
+{
+    const Scalar temperature0 = 283.15;
+    const Scalar temperature1 = 343.15;
+    const Scalar expected = SolidSystem::heatCapacity(temperature0)*(temperature1 - temperature0);
+    const Scalar actual = SolidSystem::enthalpy(temperature1) - SolidSystem::enthalpy(temperature0);
+
+    if (std::abs(actual - expected) < 1e-12*std::abs(expected))
+        return 0;
+
+    std::cout << "enthalpy change of " << SolidSystem::name() << " from " << temperature0 << " K to "
+              << temperature1 << " K: " << actual << " J/kg instead of " << expected << " J/kg" << std::endl;
+    return 1;
+}
+
+/*!
+ * \brief Returns 1 if the enthalpy of solution of solid NaCl in water at infinite dilution
+ *        does not agree with the measured value.
+ *
+ * The enthalpy of solution is the enthalpy of the brine minus the enthalpies of the water
+ * and of the solid NaCl it is made of, per mass of NaCl. Precipitation and dissolution of
+ * NaCl exchange this enthalpy with the brine.
+ */
+int checkNaClEnthalpyOfSolution()
+{
+    using Brine = FluidSystems::Brine<double, Components::H2O<double>>;
+    using NaCl = Components::NaCl<double>;
+
+    const double temperature = 298.15;
+    const auto brineEnthalpy = [&](double massFractionNaCl)
+    {
+        CompositionalFluidState<double, Brine> fluidState;
+        fluidState.setTemperature(temperature);
+        fluidState.setPressure(Brine::liquidPhaseIdx, 1e5);
+        fluidState.setMassFraction(Brine::liquidPhaseIdx, Brine::NaClIdx, massFractionNaCl);
+        return Brine::enthalpy(fluidState, Brine::liquidPhaseIdx);
+    };
+
+    const double massFractionNaCl = 1e-6;
+    const double enthalpyOfSolution = (brineEnthalpy(massFractionNaCl) - (1.0 - massFractionNaCl)*brineEnthalpy(0.0))/massFractionNaCl
+                                      - NaCl::solidEnthalpy(temperature);
+
+    // 928 cal/mol (thermochemical calorie, 4.184 J) at 25 °C, Parker (1965), Thermal properties of
+    // aqueous uni-univalent electrolytes, NSRDS-NBS 2, National Bureau of Standards, section VII, p. 26
+    const double measured = 928.0*4.184/NaCl::molarMass();
+
+    std::cout << "enthalpy of solution of NaCl in water at infinite dilution and " << temperature << " K: "
+              << enthalpyOfSolution << " J/kg, measured: " << measured << " J/kg" << std::endl;
+
+    // the tolerance accounts for the accuracy of the enthalpy of brine
+    if (std::abs(enthalpyOfSolution - measured) < 0.25*measured)
+        return 0;
+
+    std::cout << "the enthalpy of solution of NaCl differs from the measured value by more than 25 %" << std::endl;
     return 1;
 }
 
@@ -145,7 +237,18 @@ int main(int argc, char** argv)
         success += checkCompositionalHeatCapacity<Scalar, CaOSystem>(volFrac0, volFrac1);
         using GraniteSystem = SolidSystems::CompositionalSolidPhase<Scalar, Components::Granite<Scalar>, Components::NaCl<Scalar>>;
         success += checkCompositionalHeatCapacity<Scalar, GraniteSystem>(volFrac0, volFrac1);
+        success += checkCompositionalEnthalpy<Scalar, CaOSystem>(volFrac0, volFrac1);
+        success += checkCompositionalEnthalpy<Scalar, GraniteSystem>(volFrac0, volFrac1);
     }
+
+    // check the enthalpies of SolidSystems::OneCSolid
+    success += checkEnthalpyAndHeatCapacity<Scalar, SolidSystems::InertSolidPhase<Scalar, Components::CaO<Scalar>>>();
+    success += checkEnthalpyAndHeatCapacity<Scalar, SolidSystems::InertSolidPhase<Scalar, Components::CaO2H2<Scalar>>>();
+    success += checkEnthalpyAndHeatCapacity<Scalar, SolidSystems::InertSolidPhase<Scalar, Components::Granite<Scalar>>>();
+    success += checkEnthalpyAndHeatCapacity<Scalar, SolidSystems::InertSolidPhase<Scalar, Components::NaCl<Scalar>>>();
+
+    // check the enthalpy of solid NaCl against the enthalpy of brine
+    success += checkNaClEnthalpyOfSolution();
 
     return success;
 

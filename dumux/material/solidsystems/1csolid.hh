@@ -113,6 +113,19 @@ public:
     template <class SolidState>
     static Scalar heatCapacity(const SolidState &solidState, int compIdx = 0)
     { return heatCapacity(solidState.temperature(), compIdx); }
+
+    /*!
+     * \brief Specific enthalpy of the solid \f$\mathrm{[J/kg]}\f$.
+     */
+    static Scalar enthalpy(Scalar temperature, int compIdx = 0)
+    { return Component::solidEnthalpy(temperature); }
+
+    /*!
+     * \brief Specific enthalpy of the solid \f$\mathrm{[J/kg]}\f$.
+     */
+    template <class SolidState>
+    static Scalar enthalpy(const SolidState &solidState, int compIdx = 0)
+    { return enthalpy(solidState.temperature(), compIdx); }
 };
 
 /*!
