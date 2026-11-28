@@ -559,7 +559,8 @@ public:
      * Chapter 2.1.13 Innere Energie, Wäremekapazität, Enthalpie \cite A3:class:2001
      *
      * Formula (2.42):
-     * the specific enthalpy of a gas phase result from the sum of (enthalpies*mass fraction) of the components
+     * the specific enthalpy of a gas phase result from the sum of (enthalpies*mass fraction) of the components,
+     * with the component enthalpies at their partial pressures.
      * For the calculation of enthalpy of brine we refer to (Michaelides 1981)
      *
      * \note For the phase enthalpy the contribution of gas-molecules in the liquid phase
@@ -572,7 +573,6 @@ public:
         assert(0 <= phaseIdx && phaseIdx < numPhases);
 
         const Scalar T = fluidState.temperature(phaseIdx);
-        const Scalar p = fluidState.pressure(phaseIdx);
 
         if (phaseIdx == liquidPhaseIdx)
             return Brine::enthalpy(BrineAdapter<FluidState>(fluidState), Brine::liquidPhaseIdx);
@@ -581,7 +581,8 @@ public:
             // This assumes NaCl not to be present in the gas phase
             const Scalar XAir = fluidState.massFraction(gasPhaseIdx, AirIdx);
             const Scalar XH2O = fluidState.massFraction(gasPhaseIdx, H2OIdx);
-            return XH2O*H2O::gasEnthalpy(T, p) + XAir*Air::gasEnthalpy(T, p);
+            return XH2O*H2O::gasEnthalpy(T, fluidState.partialPressure(gasPhaseIdx, H2OIdx))
+                   + XAir*Air::gasEnthalpy(T, fluidState.partialPressure(gasPhaseIdx, AirIdx));
         }
 
         DUNE_THROW(Dune::InvalidStateException, "Invalid phase index " << phaseIdx);
@@ -597,7 +598,6 @@ public:
     static Scalar componentEnthalpy(const FluidState& fluidState, int phaseIdx, int componentIdx)
     {
         const Scalar T = fluidState.temperature(gasPhaseIdx);
-        const Scalar p = fluidState.pressure(gasPhaseIdx);
 
         if (phaseIdx == liquidPhaseIdx)
             DUNE_THROW(Dune::NotImplemented, "The component enthalpies in the liquid phase are not implemented.");
@@ -605,9 +605,9 @@ public:
         else if (phaseIdx == gasPhaseIdx)
         {
             if (componentIdx == H2OIdx)
-                return H2O::gasEnthalpy(T, p);
+                return H2O::gasEnthalpy(T, fluidState.partialPressure(gasPhaseIdx, H2OIdx));
             else if (componentIdx == AirIdx)
-                return Air::gasEnthalpy(T, p);
+                return Air::gasEnthalpy(T, fluidState.partialPressure(gasPhaseIdx, AirIdx));
             else if (componentIdx == NaClIdx)
                 DUNE_THROW(Dune::InvalidStateException, "Implementation assumes NaCl not to be present in gas phase");
             DUNE_THROW(Dune::InvalidStateException, "Invalid component index " << componentIdx);

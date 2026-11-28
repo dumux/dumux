@@ -597,8 +597,10 @@ public:
         else if (phaseIdx == gasPhaseIdx)
         {
             // we assume NaCl to not enter the gas phase, only consider H2O and CO2
-            return H2O::gasEnthalpy(T, p)*fluidState.massFraction(gasPhaseIdx, BrineOrH2OIdx)
-                   + CO2::gasEnthalpy(T, p) *fluidState.massFraction(gasPhaseIdx, CO2Idx);
+            const Scalar XH2O = fluidState.massFraction(gasPhaseIdx, BrineOrH2OIdx);
+            const Scalar XCO2 = fluidState.massFraction(gasPhaseIdx, CO2Idx);
+            return XH2O*H2O::gasEnthalpy(T, fluidState.partialPressure(gasPhaseIdx, BrineOrH2OIdx))
+                   + XCO2*CO2::gasEnthalpy(T, fluidState.partialPressure(gasPhaseIdx, CO2Idx));
         }
 
         DUNE_THROW(Dune::InvalidStateException, "Invalid phase index.");
@@ -629,9 +631,9 @@ public:
         else if (phaseIdx == gasPhaseIdx)
         {
             if (componentIdx == BrineOrH2OIdx)
-                return H2O::gasEnthalpy(T, p);
+                return H2O::gasEnthalpy(T, fluidState.partialPressure(gasPhaseIdx, BrineOrH2OIdx));
             else if (componentIdx == CO2Idx)
-                return CO2::gasEnthalpy(T, p);
+                return CO2::gasEnthalpy(T, fluidState.partialPressure(gasPhaseIdx, CO2Idx));
             else if (componentIdx == NaClIdx)
                 DUNE_THROW(Dune::InvalidStateException, "Implementation assumes NaCl not to be present in gas phase");
             DUNE_THROW(Dune::InvalidStateException, "Invalid component index " << componentIdx);
