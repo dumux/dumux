@@ -15,6 +15,7 @@ InjectionPressure = 2e5 # [Pa]
 ReferencePressure = 1e5 # [Pa]
 TotalVelocity = 3e-7 # [m/s]
 MaxRelError = 0.01 # [-]
+SaturationTolerance = 1e-6 # [-]
 
 [SpatialParams]
 Permeability = 1.01936799e-14 # [m^2]

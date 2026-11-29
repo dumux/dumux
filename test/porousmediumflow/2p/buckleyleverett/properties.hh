@@ -12,8 +12,12 @@
 #define DUMUX_TEST_TWOP_BUCKLEYLEVERETT_PROPERTIES_HH
 
 #include <dune/grid/yaspgrid.hh>
+#if HAVE_DUNE_UGGRID
+#include <dune/grid/uggrid.hh>
+#endif
 
 #include <dumux/discretization/cctpfa.hh>
+#include <dumux/discretization/pq1bubble.hh>
 
 #include <dumux/material/components/simpleh2o.hh>
 #include <dumux/material/components/constant.hh>
@@ -26,13 +30,17 @@
 #include "problem.hh"
 #include "spatialparams.hh"
 
+#ifndef GRIDTYPE
+#define GRIDTYPE Dune::YaspGrid<2>
+#endif
+
 namespace Dumux::Properties::TTag {
 
-struct TwoPBuckleyLeverettTpfa
+struct TwoPBuckleyLeverett
 {
-    using InheritsFrom = std::tuple<TwoP, CCTpfaModel>;
+    using InheritsFrom = std::tuple<TwoP>;
 
-    using Grid = Dune::YaspGrid<2>;
+    using Grid = GRIDTYPE;
 
     template<class TypeTag>
     using Problem = BuckleyLeverettProblem<TypeTag>;
@@ -53,6 +61,9 @@ struct TwoPBuckleyLeverettTpfa
     using EnableGridFluxVariablesCache = std::true_type;
     using EnableGridGeometryCache = std::true_type;
 };
+
+struct TwoPBuckleyLeverettTpfa { using InheritsFrom = std::tuple<TwoPBuckleyLeverett, CCTpfaModel>; };
+struct TwoPBuckleyLeverettPQ1Bubble { using InheritsFrom = std::tuple<TwoPBuckleyLeverett, PQ1BubbleModel>; };
 
 } // end namespace Dumux::Properties::TTag
 

@@ -22,7 +22,10 @@
 #include <dumux/common/initialize.hh>
 #include <dumux/common/parameters.hh>
 #include <dumux/common/properties.hh>
+#include <dumux/discretization/method.hh>
+#include <dumux/discretization/cvfe/interpolate.hh>
 #include <dumux/io/grid/gridmanager_yasp.hh>
+#include <dumux/io/grid/gridmanager_ug.hh>
 #include <dumux/io/vtkoutputmodule.hh>
 #include <dumux/linear/istlsolvers.hh>
 #include <dumux/linear/linearalgebratraits.hh>
@@ -36,7 +39,7 @@
 int main(int argc, char** argv)
 {
     using namespace Dumux;
-    using TypeTag = Properties::TTag::TwoPBuckleyLeverettTpfa;
+    using TypeTag = Properties::TTag::TYPETAG;
 
     Dumux::initialize(argc, argv);
     Parameters::init(argc, argv);
@@ -59,7 +62,10 @@ int main(int argc, char** argv)
 
     using SolutionVector = GetPropType<TypeTag, Properties::SolutionVector>;
     SolutionVector sol(gridGeometry->numDofs());
-    problem->applyInitialSolution(sol);
+    if constexpr (DiscretizationMethods::isCVFE<typename GridGeometry::DiscretizationMethod>)
+        CVFE::interpolate(*gridGeometry, sol, [&](const auto& globalPos) { return problem->initialAtPos(globalPos); });
+    else
+        problem->applyInitialSolution(sol);
     auto solOld = sol;
 
     using GridVariables = GetPropType<TypeTag, Properties::GridVariables>;
@@ -88,9 +94,20 @@ int main(int argc, char** argv)
     using NewtonSolver = Dumux::NewtonSolver<Assembler, LinearSolver>;
     NewtonSolver nonLinearSolver(assembler, linearSolver);
 
+    using ModelTraits = GetPropType<TypeTag, Properties::ModelTraits>;
+    constexpr auto saturationIdx = ModelTraits::Indices::saturationIdx;
+    Scalar minSn = sol[0][saturationIdx];
+    Scalar maxSn = sol[0][saturationIdx];
+
     timeLoop->start();
     do {
         nonLinearSolver.solve(sol, *timeLoop);
+
+        for (const auto& priVars : sol)
+        {
+            minSn = std::min(minSn, priVars[saturationIdx]);
+            maxSn = std::max(maxSn, priVars[saturationIdx]);
+        }
 
         solOld = sol;
         gridVariables->advanceTimeStep();
@@ -108,14 +125,12 @@ int main(int argc, char** argv)
 
 
     // compute relative error in wetting-phase center of mass and total mass
-    // assumptions: solutions are (pseudo)1D, densities and porosity are constant, TPFA discretization
+    // assumptions: solutions are (pseudo)1D, densities and porosity are constant
     using FluidState = GetPropType<TypeTag, Properties::FluidState>;
     using FluidSystem = GetPropType<TypeTag, Properties::FluidSystem>;
     using GridView = typename GridGeometry::GridView;
     using Element = typename GridView::template Codim<0>::Entity;
     using GlobalPosition = typename Element::Geometry::GlobalCoordinate;
-    using ModelTraits = GetPropType<TypeTag, Properties::ModelTraits>;
-    constexpr auto saturationIdx = ModelTraits::Indices::saturationIdx;
 
     FluidState fluidState;
     Scalar referencePressure = getParam<Scalar>("Problem.ReferencePressure");
@@ -146,20 +161,33 @@ int main(int argc, char** argv)
     };
     Scalar totalMassWAnalytic = integrateScalarFunction(totalMassWIntegrand, xMin, xMax);
 
-    // numeric computation of center of mass and total mass
+    // numeric computation of center of mass and total mass from the storage of the
+    // sub-control volumes that partition the domain
     Scalar firstMomentOfMassWNumeric = 0.0;
     Scalar totalMassWNumeric = 0.0;
+    const auto isOverlapping = [](const auto& scv)
+    {
+        if constexpr (requires { scv.isOverlapping(); })
+            return scv.isOverlapping();
+        else
+            return false;
+    };
+
+    auto fvGeometry = localView(*gridGeometry);
     for (const auto& element : elements(gridGeometry->gridView(), Dune::Partitions::interior))
     {
-        const auto globalPos = element.geometry().center();
-        const auto eIdx = gridGeometry->elementMapper().index(element);
-        const auto volume = element.geometry().volume();
+        fvGeometry.bindElement(element);
+        for (const auto& scv : scvs(fvGeometry))
+        {
+            if (isOverlapping(scv))
+                continue;
 
-        Scalar satWNumeric = 1.0-sol[eIdx][saturationIdx];
-        Scalar localMassWNumeric = densityW * porosity * volume * satWNumeric;
+            Scalar satWNumeric = 1.0-sol[scv.dofIndex()][saturationIdx];
+            Scalar localMassWNumeric = densityW * porosity * scv.volume() * satWNumeric;
 
-        firstMomentOfMassWNumeric += globalPos[0] * localMassWNumeric;
-        totalMassWNumeric += localMassWNumeric;
+            firstMomentOfMassWNumeric += scv.center()[0] * localMassWNumeric;
+            totalMassWNumeric += localMassWNumeric;
+        }
     }
 
     if (leafGridView.comm().size() > 1)
@@ -179,7 +207,25 @@ int main(int argc, char** argv)
     const auto maxError = getParam<Scalar>("Problem.MaxRelError");
     const bool centerOfMassFailed = relErrorCenterOfMass > maxError;
     const bool totalMassFailed = relErrorTotalMass > maxError;
-    if (centerOfMassFailed || totalMassFailed)
+
+    // the nonwetting-phase saturation stays between its boundary and its initial value
+    const auto fluidMatrixInteraction = problem->spatialParams().fluidMatrixInteractionAtPos(GlobalPosition{});
+    const Scalar minSnExact = fluidMatrixInteraction.pcSwCurve().effToAbsParams().snr();
+    const Scalar maxSnExact = 1.0 - fluidMatrixInteraction.pcSwCurve().effToAbsParams().swr();
+    const auto saturationTolerance = getParam<Scalar>("Problem.SaturationTolerance");
+    const bool saturationFailed = minSn < minSnExact - saturationTolerance || maxSn > maxSnExact + saturationTolerance;
+
+    if (leafGridView.comm().rank() == 0)
+    {
+        std::cout << "numeric center of mass: " << centerOfMassNumeric << std::endl;
+        std::cout << "analytic center of mass: " << centerOfMassAnalytic << std::endl;
+        std::cout << "integrated numeric mass: " << totalMassWNumeric << std::endl;
+        std::cout << "integrated analytics mass: " << totalMassWAnalytic << std::endl;
+        std::cout << "range of the nonwetting-phase saturation: [" << minSn << ", " << maxSn << "]" << std::endl;
+        Parameters::print();
+    }
+
+    if (centerOfMassFailed || totalMassFailed || saturationFailed)
     {
         std::ostringstream msg;
         msg << "Analytical Buckley-Leverett check failed.";
@@ -192,16 +238,11 @@ int main(int argc, char** argv)
             msg << " Relative total wetting-phase mass error "
                 << relErrorTotalMass << " exceeds the threshold " << maxError << ".";
 
-        DUNE_THROW(Dune::InvalidStateException, msg.str());
-    }
+        if (saturationFailed)
+            msg << " The nonwetting-phase saturation range [" << minSn << ", " << maxSn << "] exceeds ["
+                << minSnExact << ", " << maxSnExact << "] by more than " << saturationTolerance << ".";
 
-    if (leafGridView.comm().rank() == 0)
-    {
-        std::cout << "numeric center of mass: " << centerOfMassNumeric << std::endl;
-        std::cout << "analytic center of mass: " << centerOfMassAnalytic << std::endl;
-        std::cout << "integrated numeric mass: " << totalMassWNumeric << std::endl;
-        std::cout << "integrated analytics mass: " << totalMassWAnalytic << std::endl;
-        Parameters::print();
+        DUNE_THROW(Dune::InvalidStateException, msg.str());
     }
 
     return 0;
