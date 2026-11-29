@@ -3,4 +3,5 @@
 
 add_subdirectory(analyticsolution)
 add_subdirectory(discretesolution)
+add_subdirectory(idealgas)
 add_subdirectory(network)

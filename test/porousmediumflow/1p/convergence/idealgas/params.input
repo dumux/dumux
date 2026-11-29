@@ -1,0 +1,23 @@
+[Grid]
+Cells = 8
+Displacement = 0.2
+Seed = 1
+
+[Problem]
+Name = idealgas
+EnableGravity = false
+PressureAtOrigin = 3e5 # [Pa]
+PressureSquaredGradient = 1e12 # [Pa^2/m]
+FlowAngle = 0.4 # [rad]
+InitialPressure = 3e5 # [Pa]
+
+[SpatialParams]
+Permeability = 1e-12 # [m^2]
+Porosity = 0.4 # [-]
+Temperature = 293.15 # [K]
+
+[Flux]
+UpwindWeight = 0.5
+
+[Newton]
+MaxRelativeShift = 1e-10
