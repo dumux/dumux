@@ -17,6 +17,7 @@
 
 #include <config.h>
 
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <memory>
@@ -175,6 +176,66 @@ SolutionVector solveWithMultiStageAssembler(std::shared_ptr<const MomentumGridGe
     return s->x;
 }
 
+//! Largest relative difference per subdomain between the residual assembled without and with the Jacobian
+//! at the beginning of each stage of a step and at a perturbed solution
+Scalar residualAssemblyDifference(std::shared_ptr<const MomentumGridGeometry> momentumGridGeometry,
+                                  std::shared_ptr<const MassGridGeometry> massGridGeometry,
+                                  std::shared_ptr<const Experimental::MultiStageMethod<Scalar>> method,
+                                  Scalar dt)
+{
+    auto s = makeSetup(momentumGridGeometry, massGridGeometry);
+
+    using Assembler = Experimental::MultiStageMultiDomainAssembler<Traits, CouplingManager, DiffMethod::numeric>;
+    auto assembler = std::make_shared<Assembler>(
+        std::make_tuple(s->momentumProblem, s->massProblem),
+        std::make_tuple(momentumGridGeometry, massGridGeometry),
+        std::make_tuple(s->momentumGridVariables, s->massGridVariables),
+        s->couplingManager, method, s->xOld
+    );
+
+    using LinearSolver = UMFPackIstlSolver<SeqLinearSolverTraits, LinearAlgebraTraitsFromAssembler<Assembler>>;
+    MultiDomainNewtonSolver<Assembler, LinearSolver, CouplingManager> nonLinearSolver(
+        assembler, std::make_shared<LinearSolver>(), s->couplingManager
+    );
+
+    Scalar maxRelDiff = 0.0;
+    const auto compare = [&](const SolutionVector& x)
+    {
+        assembler->updateGridVariables(x);
+        assembler->assembleJacobianAndResidual(x);
+        const auto reference = assembler->residual();
+        assembler->assembleResidual(x);
+        auto difference = reference;
+        difference -= assembler->residual();
+        maxRelDiff = std::max({maxRelDiff,
+                               difference[momentumIdx].two_norm()/reference[momentumIdx].two_norm(),
+                               difference[massIdx].two_norm()/reference[massIdx].two_norm()});
+    };
+
+    const auto perturb = [](auto& v)
+    {
+        for (std::size_t i = 0; i < v.size(); ++i)
+            for (std::size_t j = 0; j < v[i].size(); ++j)
+                v[i][j] += 1e-3*(static_cast<Scalar>(i % 7) - 3.0)*(1.0 + std::abs(v[i][j]));
+    };
+
+    for (std::size_t stageIdx = 1; stageIdx <= method->numStages(); ++stageIdx)
+    {
+        assembler->prepareStage(s->x, std::make_shared<Experimental::MultiStageParams<Scalar>>(*method, stageIdx, 0.0, dt));
+        compare(s->x);
+
+        auto perturbed = s->x;
+        perturb(perturbed[momentumIdx]);
+        perturb(perturbed[massIdx]);
+        compare(perturbed);
+        assembler->updateGridVariables(s->x);
+
+        nonLinearSolver.solve(s->x);
+    }
+
+    return maxRelDiff;
+}
+
 template<class Vector>
 Scalar discreteL2Norm(const Vector& x)
 {
@@ -236,6 +297,17 @@ int main(int argc, char** argv)
                   << relDiffVelocity << ", pressure " << relDiffPressure
                   << " (tolerance " << equivalenceTolerance << ")" << std::endl;
         if (!(relDiffVelocity < equivalenceTolerance && relDiffPressure < equivalenceTolerance))
+            passed = false;
+    }
+
+    {
+        const auto relDiff = residualAssemblyDifference(
+            momentumGridGeometry, massGridGeometry,
+            std::make_shared<Experimental::MultiStage::DIRKThirdOrderAlexander<Scalar>>(), tEnd/numStepsCoarse
+        );
+        std::cout << "[Equivalence] residual assembled without and with the Jacobian: relative difference "
+                  << relDiff << " (tolerance " << equivalenceTolerance << ")" << std::endl;
+        if (!(relDiff < equivalenceTolerance))
             passed = false;
     }
 
