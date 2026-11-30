@@ -73,16 +73,7 @@ public:
         this->asImp_().bindLocalViews();
         const auto globalI = this->fvGeometry().gridGeometry().elementMapper().index(this->element());
 
-        this->localResidual().spatialWeight(1.0);
-        this->localResidual().temporalWeight(1.0);
-
-        spatial[globalI] = this->evalLocalFluxAndSourceResidual(this->curElemVolVars())[0];
-        temporal[globalI] = this->localResidual().evalStorage(this->fvGeometry(), this->curElemVolVars())[0];
-        res[globalI] = 0.0;
-        if (!stageParams.skipSpatial(stageParams.size()-1))
-            res[globalI] += spatial[globalI]*stageParams.spatialWeight(stageParams.size()-1);
-        if (!stageParams.skipTemporal(stageParams.size()-1))
-            res[globalI] += temporal[globalI]*stageParams.temporalWeight(stageParams.size()-1);
+        setStageResidual_(globalI, res, stageParams, temporal, spatial);
 
         this->localResidual().spatialWeight(stageParams.spatialWeight(stageParams.size()-1),
                                             stageParams.skipSpatial(stageParams.size()-1));
@@ -131,6 +122,20 @@ public:
     }
 
     /*!
+     * \brief Assembles the residual of the current stage without the Jacobian
+     *        and stores the current stage's temporal and spatial operator evaluations
+     */
+    template <class ResidualVector, class StageParams>
+    void assembleResidual(ResidualVector& res, const StageParams& stageParams,
+                          ResidualVector& temporal, ResidualVector& spatial,
+                          ResidualVector& constrainedDofs)
+    {
+        this->asImp_().bindLocalViews();
+        const auto globalI = this->fvGeometry().gridGeometry().elementMapper().index(this->element());
+        setStageResidual_(globalI, res, stageParams, temporal, spatial);
+    }
+
+    /*!
      * \brief Evaluates the fluxes (element can potentially be a neighbor)
      */
     NumEqVector evalFlux(const Element& neighbor,
@@ -171,6 +176,24 @@ public:
      */
     template<class... Args>
     void maybeEvalAdditionalDomainDerivatives(Args&&...) {}
+
+private:
+    //! Store this element's operator evaluations as the current stage's evaluations and its stage residual in res
+    template<class ResidualVector, class StageParams>
+    void setStageResidual_(std::size_t globalI, ResidualVector& res, const StageParams& stageParams,
+                           ResidualVector& temporal, ResidualVector& spatial)
+    {
+        this->localResidual().spatialWeight(1.0);
+        this->localResidual().temporalWeight(1.0);
+
+        spatial[globalI] = this->evalLocalFluxAndSourceResidual(this->curElemVolVars())[0];
+        temporal[globalI] = this->localResidual().evalStorage(this->fvGeometry(), this->curElemVolVars())[0];
+        res[globalI] = 0.0;
+        if (!stageParams.skipSpatial(stageParams.size()-1))
+            res[globalI] += spatial[globalI]*stageParams.spatialWeight(stageParams.size()-1);
+        if (!stageParams.skipTemporal(stageParams.size()-1))
+            res[globalI] += temporal[globalI]*stageParams.temporalWeight(stageParams.size()-1);
+    }
 };
 
 /*!

@@ -163,39 +163,34 @@ public:
             );
         });
 
-        // Autonomous spatial operator: finalize the previous stage's stored evaluation for
-        // free. On the first assembly of this stage, curSol is the converged previous-stage
-        // solution and the value just assembled into the current slot equals R/M at that
-        // solution; time-independence makes the stage time irrelevant, so a copy suffices
-        // (no extra evaluation, no dependence on the solver re-assembling at convergence).
-        const auto curStage = stageParams_->size() - 1;
-        if (curStage > 1 && autonomousSpatialOperator_ && firstStageAssembly_)
-        {
-            spatialOperatorEvaluations_[curStage-1] = spatialOperatorEvaluations_.back();
-            temporalOperatorEvaluations_[curStage-1] = temporalOperatorEvaluations_.back();
-        }
-        firstStageAssembly_ = false;
-
-        // assemble the full residual for the time integration stage
-        auto constantResidualComponent = (*residual_);
-        constantResidualComponent = 0.0;
-        for (std::size_t k = 0; k < stageParams_->size()-1; ++k)
-        {
-            if (!stageParams_->skipTemporal(k))
-                constantResidualComponent.axpy(stageParams_->temporalWeight(k), temporalOperatorEvaluations_[k]);
-            if (!stageParams_->skipSpatial(k))
-                constantResidualComponent.axpy(stageParams_->spatialWeight(k), spatialOperatorEvaluations_[k]);
-        }
-
-        // masked summation of constant residual component onto this stage's resiudal component
-        for (std::size_t i = 0; i < constantResidualComponent.size(); ++i)
-            for (std::size_t ii = 0; ii < constantResidualComponent[i].size(); ++ii)
-                (*residual_)[i][ii] += constrainedDofs_[i][ii] > 0.5 ? 0.0 : constantResidualComponent[i][ii];
+        addPreviousStages_();
     }
 
-    //! compute the residuals using the internal residual
+    /*!
+     * \brief Assembles the residual of the current stage for the given solution without the Jacobian
+     */
     void assembleResidual(const SolutionVector& curSol)
-    { DUNE_THROW(Dune::NotImplemented, "residual"); }
+    {
+        resetResidual_();
+        spatialOperatorEvaluations_.back() = 0.0;
+        temporalOperatorEvaluations_.back() = 0.0;
+
+        if (stageParams_->size() != spatialOperatorEvaluations_.size())
+            DUNE_THROW(Dune::InvalidStateException, "Wrong number of residuals");
+
+        assemble_([&](const Element& element)
+        {
+            LocalAssembler localAssembler(*this, element, curSol);
+            localAssembler.assembleResidual(
+                *residual_, *stageParams_,
+                temporalOperatorEvaluations_.back(),
+                spatialOperatorEvaluations_.back(),
+                constrainedDofs_
+            );
+        });
+
+        addPreviousStages_();
+    }
 
     /*!
      * \brief The version without arguments uses the default constructor to create
@@ -387,6 +382,39 @@ public:
     { autonomousSpatialOperator_ = a; }
 
 private:
+    //! Add the weighted operator evaluations of the previous stages to the residual of the current stage
+    void addPreviousStages_()
+    {
+        // Autonomous spatial operator: finalize the previous stage's stored evaluation for
+        // free. On the first assembly of this stage, curSol is the converged previous-stage
+        // solution and the value just assembled into the current slot equals R/M at that
+        // solution; time-independence makes the stage time irrelevant, so a copy suffices
+        // (no extra evaluation, no dependence on the solver re-assembling at convergence).
+        const auto curStage = stageParams_->size() - 1;
+        if (curStage > 1 && autonomousSpatialOperator_ && firstStageAssembly_)
+        {
+            spatialOperatorEvaluations_[curStage-1] = spatialOperatorEvaluations_.back();
+            temporalOperatorEvaluations_[curStage-1] = temporalOperatorEvaluations_.back();
+        }
+        firstStageAssembly_ = false;
+
+        // assemble the full residual for the time integration stage
+        auto constantResidualComponent = (*residual_);
+        constantResidualComponent = 0.0;
+        for (std::size_t k = 0; k < stageParams_->size()-1; ++k)
+        {
+            if (!stageParams_->skipTemporal(k))
+                constantResidualComponent.axpy(stageParams_->temporalWeight(k), temporalOperatorEvaluations_[k]);
+            if (!stageParams_->skipSpatial(k))
+                constantResidualComponent.axpy(stageParams_->spatialWeight(k), spatialOperatorEvaluations_[k]);
+        }
+
+        // masked summation of constant residual component onto this stage's resiudal component
+        for (std::size_t i = 0; i < constantResidualComponent.size(); ++i)
+            for (std::size_t ii = 0; ii < constantResidualComponent[i].size(); ++ii)
+                (*residual_)[i][ii] += constrainedDofs_[i][ii] > 0.5 ? 0.0 : constantResidualComponent[i][ii];
+    }
+
     /*!
      * \brief Resizes the jacobian and sets the jacobian' sparsity pattern.
      */

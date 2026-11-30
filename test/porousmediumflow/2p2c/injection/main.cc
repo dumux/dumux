@@ -10,8 +10,11 @@
  */
 #include <config.h>
 
+#include <algorithm>
 #include <iostream>
+#include <memory>
 
+#include <dune/common/exceptions.hh>
 #include <dune/common/timer.hh>
 
 #include <dumux/common/initialize.hh>
@@ -34,6 +37,72 @@
 #include <dumux/experimental/timestepping/multistagetimestepper.hh>
 
 #include "properties.hh"
+
+namespace Dumux {
+
+/*!
+ * \brief Largest relative difference between the residual assembled without and with the Jacobian over the
+ *        stages of a step, at the beginning of each stage and at a perturbed solution
+ * \note In each stage, the residual is assembled before the Jacobian.
+ */
+template<class TypeTag>
+auto residualAssemblyDifference(std::shared_ptr<const GetPropType<TypeTag, Properties::GridGeometry>> gridGeometry,
+                                const GetPropType<TypeTag, Properties::SolutionVector>& initialSolution,
+                                GetPropType<TypeTag, Properties::Scalar> dt,
+                                bool autonomousSpatialOperator)
+{
+    using Scalar = GetPropType<TypeTag, Properties::Scalar>;
+    using GridGeometry = GetPropType<TypeTag, Properties::GridGeometry>;
+    using Problem = GetPropType<TypeTag, Properties::Problem>;
+    using GridVariables = GetPropType<TypeTag, Properties::GridVariables>;
+    using SolutionVector = GetPropType<TypeTag, Properties::SolutionVector>;
+
+    auto problem = std::make_shared<Problem>(gridGeometry);
+    auto x = initialSolution;
+    auto xOld = x;
+    auto gridVariables = std::make_shared<GridVariables>(problem, gridGeometry);
+    gridVariables->init(x);
+
+    const auto method = std::make_shared<Experimental::MultiStage::DIRKThirdOrderAlexander<Scalar>>();
+    using Assembler = Experimental::MultiStageFVAssembler<TypeTag, DiffMethod::numeric>;
+    auto assembler = std::make_shared<Assembler>(problem, gridGeometry, gridVariables, method, xOld);
+    assembler->setAutonomousSpatialOperator(autonomousSpatialOperator);
+
+    using LinearSolver = ILUBiCGSTABIstlSolver<LinearSolverTraits<GridGeometry>,
+                                               LinearAlgebraTraitsFromAssembler<Assembler>>;
+    auto linearSolver = std::make_shared<LinearSolver>(gridGeometry->gridView(), gridGeometry->dofMapper());
+    NewtonSolver<Assembler, LinearSolver> nonLinearSolver(assembler, linearSolver);
+
+    Scalar maxRelDiff = 0.0;
+    const auto compare = [&](const SolutionVector& sol)
+    {
+        assembler->updateGridVariables(sol);
+        assembler->assembleResidual(sol);
+        auto difference = assembler->residual();
+        assembler->assembleJacobianAndResidual(sol);
+        difference -= assembler->residual();
+        maxRelDiff = std::max(maxRelDiff, difference.two_norm()/assembler->residual().two_norm());
+    };
+
+    for (std::size_t stageIdx = 1; stageIdx <= method->numStages(); ++stageIdx)
+    {
+        assembler->prepareStage(x, std::make_shared<Experimental::MultiStageParams<Scalar>>(*method, stageIdx, 0.0, dt));
+        compare(x);
+
+        auto perturbed = x;
+        for (std::size_t i = 0; i < perturbed.size(); ++i)
+            for (std::size_t j = 0; j < perturbed[i].size(); ++j)
+                perturbed[i][j] *= 1.0 + 1e-4*(static_cast<Scalar>(i % 7) - 3.0);
+        compare(perturbed);
+        assembler->updateGridVariables(x);
+
+        nonLinearSolver.solve(x);
+    }
+
+    return maxRelDiff;
+}
+
+} // end namespace Dumux
 
 int main(int argc, char** argv)
 {
@@ -88,6 +157,16 @@ int main(int argc, char** argv)
     else
         problem->applyInitialSolution(x);
     auto xOld = x;
+
+    for (const bool autonomousSpatialOperator : {false, true})
+    {
+        const auto relDiff = residualAssemblyDifference<TypeTag>(gridGeometry, x, dt, autonomousSpatialOperator);
+        std::cout << "Residual assembled without and with the Jacobian"
+                  << (autonomousSpatialOperator ? " (autonomous spatial operator)" : "")
+                  << ": relative difference " << relDiff << std::endl;
+        if (!(relDiff < 1e-12))
+            DUNE_THROW(Dune::Exception, "The residual assembled without the Jacobian differs from the one assembled with it");
+    }
 
     // the grid variables
     using GridVariables = GetPropType<TypeTag, Properties::GridVariables>;
