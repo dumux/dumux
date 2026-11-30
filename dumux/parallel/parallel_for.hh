@@ -14,14 +14,17 @@
 #ifndef DUMUX_PARALLEL_PARALLEL_FOR_HH
 #define DUMUX_PARALLEL_PARALLEL_FOR_HH
 
+#include <algorithm>
 #include <atomic>
+#include <cstddef>
 #include <exception>
+#include <utility>
 
 #include <dumux/parallel/multithreading.hh>
 
 #if DUMUX_HAVE_CPP_PARALLEL_ALGORITHMS
-#include <algorithm>
 #include <execution>
+#include <thread>
 #include <dune/common/rangeutilities.hh>
 #endif
 
@@ -31,6 +34,10 @@
 
 #if DUMUX_HAVE_KOKKOS
 #include <Kokkos_Core.hpp>
+#endif
+
+#if DUMUX_HAVE_OPENMP
+#include <omp.h>
 #endif
 
 // contents of the detail namespace might change
@@ -43,29 +50,21 @@ template<class FunctorType, class ExecutionBackend>
 class ParallelFor;
 
 // Exceptions must not leave an OpenMP parallel region or an element access function
-// of a parallel algorithm (std::terminate is called). This keeps the first exception
-// thrown by a task, skips the remaining tasks and rethrows it after the parallel region.
-class ParallelForExceptionHandler
+// of a parallel algorithm (std::terminate is called). The backends below split the tasks
+// into one contiguous block per thread and run each block as a plain loop inside one try
+// block, which keeps the loop as optimizable (e.g. vectorizable) as without the try block.
+// A block stops at its first exception; the first exception of all blocks is rethrown
+// after the parallel region.
+class ParallelForExceptions
 {
 public:
-    template<class FunctorType>
-    void run(const FunctorType& functor, const std::size_t i) noexcept
+    void storeCurrent() noexcept
     {
-        if (failed_.load(std::memory_order_relaxed))
-            return;
-
-        try
-        {
-            functor(i);
-        }
-        catch (...)
-        {
-            if (!failed_.exchange(true))
-                exception_ = std::current_exception();
-        }
+        if (!failed_.exchange(true))
+            exception_ = std::current_exception();
     }
 
-    void rethrowIfFailed() const
+    void rethrowIfAny() const
     {
         if (exception_)
             std::rethrow_exception(exception_);
@@ -75,6 +74,13 @@ private:
     std::atomic<bool> failed_ = false;
     std::exception_ptr exception_;
 };
+
+inline std::size_t parallelForNumBlocks(const std::size_t count, const std::size_t numThreads)
+{ return std::min(count, std::max<std::size_t>(numThreads, 1)); }
+
+inline std::pair<std::size_t, std::size_t>
+parallelForBlock(const std::size_t count, const std::size_t block, const std::size_t numBlocks)
+{ return {count*block/numBlocks, count*(block + 1)/numBlocks}; }
 
 
 // Serial backend implementation
@@ -103,19 +109,32 @@ class ParallelFor<FunctorType, Multithreading::ExecutionBackends::Cpp>
 {
 public:
     ParallelFor(const std::size_t count, const FunctorType& functor)
-    : functor_(functor), range_(count) {}
+    : functor_(functor), count_(count) {}
 
     void execute() const
     {
-        ParallelForExceptionHandler handler;
-        std::for_each(std::execution::par_unseq, range_.begin(), range_.end(),
-                      [&](const std::size_t i){ handler.run(functor_, i); });
-        handler.rethrowIfFailed();
+        ParallelForExceptions exceptions;
+        const std::size_t numBlocks = parallelForNumBlocks(count_, std::thread::hardware_concurrency());
+        const Dune::IntegralRange<std::size_t> blocks(numBlocks);
+        std::for_each(std::execution::par_unseq, blocks.begin(), blocks.end(), [&](const std::size_t block)
+        {
+            const auto [begin, end] = parallelForBlock(count_, block, numBlocks);
+            try
+            {
+                for (std::size_t i = begin; i < end; ++i)
+                    functor_(i);
+            }
+            catch (...)
+            {
+                exceptions.storeCurrent();
+            }
+        });
+        exceptions.rethrowIfAny();
     }
 
 private:
     FunctorType functor_;
-    Dune::IntegralRange<std::size_t> range_;
+    std::size_t count_;
 };
 #endif
 
@@ -151,10 +170,23 @@ public:
 
     void execute() const
     {
-        ParallelForExceptionHandler handler;
-        Kokkos::parallel_for(count_, [&](const std::size_t i){ handler.run(functor_, i); });
+        ParallelForExceptions exceptions;
+        const std::size_t numBlocks = parallelForNumBlocks(count_, Kokkos::DefaultExecutionSpace().concurrency());
+        Kokkos::parallel_for(numBlocks, [&](const std::size_t block)
+        {
+            const auto [begin, end] = parallelForBlock(count_, block, numBlocks);
+            try
+            {
+                for (std::size_t i = begin; i < end; ++i)
+                    functor_(i);
+            }
+            catch (...)
+            {
+                exceptions.storeCurrent();
+            }
+        });
         Kokkos::fence();
-        handler.rethrowIfFailed();
+        exceptions.rethrowIfAny();
     }
 
 private:
@@ -175,11 +207,21 @@ public:
 
     void execute() const
     {
-        ParallelForExceptionHandler handler;
-        #pragma omp parallel for
-        for (std::size_t i = 0; i < count_; ++i)
-            handler.run(functor_, i);
-        handler.rethrowIfFailed();
+        ParallelForExceptions exceptions;
+        #pragma omp parallel
+        {
+            const auto [begin, end] = parallelForBlock(count_, omp_get_thread_num(), omp_get_num_threads());
+            try
+            {
+                for (std::size_t i = begin; i < end; ++i)
+                    functor_(i);
+            }
+            catch (...)
+            {
+                exceptions.storeCurrent();
+            }
+        }
+        exceptions.rethrowIfAny();
     }
 
 private:
