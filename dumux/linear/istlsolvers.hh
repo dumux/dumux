@@ -846,7 +846,7 @@ namespace Dumux::Detail {
  * \ingroup Linear
  * \brief Direct dune-istl linear solvers
  */
-template<class LSTraits, class LATraits, template<class M> class Solver,
+template<class LSTraits, class LATraits, template<class M, class...> class Solver,
          bool convertMultiTypeVectorAndMatrix = isMultiTypeBlockVector<typename LATraits::Vector>::value>
 class DirectIstlSolver : public LinearSolver
 {
