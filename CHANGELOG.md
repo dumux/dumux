@@ -138,6 +138,7 @@ elements). The intersections of polygons and polyhedra no longer allocate heap m
 geometries, the intersections of a segment with a polygon or a polyhedron no longer allocate heap memory at all, and
 `intersectingEntities` no longer copies the geometries of entity sets that store them (e.g. `GeometriesEntitySet`).
 - __Urea__: Fixed the molar mass of `Components::Urea` (60.056 g/mol instead of 60.6 g/mol). The biomineralization example injects the calcium of 49 g/L CaCl2·2H2O (13.3586 kg/m³ instead of 13.5307 kg/m³), equimolar with the urea.
+- __Multithreading__: An exception thrown in a task of `parallelFor` now reaches the caller also with the OpenMP, Kokkos and C++ parallel algorithms backends. Before, it terminated the program, e.g. when the multithreaded assembly threw a `NumericalProblem` that should make Newton retry with a smaller time step. These backends run the tasks as one contiguous block per thread.
 
 ### Immediate interface changes not allowing/requiring a deprecation period:
 - __Navier-Stokes__: The advective momentum flux of the control-volume finite element momentum model upwinds the momentum

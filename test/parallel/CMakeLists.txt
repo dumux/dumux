@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 add_subdirectory(indexset)
+add_subdirectory(parallelfor)
 add_subdirectory(partition)
 add_subdirectory(sparseexchange)
 add_subdirectory(vectorcommdatahandle)
