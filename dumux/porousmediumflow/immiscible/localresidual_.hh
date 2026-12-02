@@ -148,15 +148,24 @@ public:
         else
             addFluxTerms(permeability);
 
+        bool overlapping = false;
+        if constexpr (requires { scvf.isOverlapping(); })
+            overlapping = scvf.isOverlapping();
+
         // the phase mass flux, including the upwind term (mobility and density)
         for (int phaseIdx = 0; phaseIdx < numPhases; ++phaseIdx)
         {
             const auto upwindTerm = [phaseIdx] (const auto& vars)
                                     { return vars.density(phaseIdx)*vars.mobility(phaseIdx); };
 
-            flux[conti0EqIdx + phaseIdx] *= Dumux::Detail::upwindSchemeMultiplier(
-                insideVars, outsideVars, upwindTerm, flux[conti0EqIdx + phaseIdx], phaseIdx, upwindWeight
-            );
+            if (overlapping)
+                flux[conti0EqIdx + phaseIdx] *= Dumux::Detail::overlappingScvfUpwindSchemeMultiplier(
+                    elemDisc, elemVars, scvf, upwindTerm, flux[conti0EqIdx + phaseIdx]
+                );
+            else
+                flux[conti0EqIdx + phaseIdx] *= Dumux::Detail::upwindSchemeMultiplier(
+                    insideVars, outsideVars, upwindTerm, flux[conti0EqIdx + phaseIdx], phaseIdx, upwindWeight
+                );
         }
 
         return flux;

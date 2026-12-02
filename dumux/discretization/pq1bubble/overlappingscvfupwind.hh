@@ -12,7 +12,9 @@
 #ifndef DUMUX_DISCRETIZATION_PQ1BUBBLE_OVERLAPPING_SCVF_UPWIND_HH
 #define DUMUX_DISCRETIZATION_PQ1BUBBLE_OVERLAPPING_SCVF_UPWIND_HH
 
+#include <algorithm>
 #include <cassert>
+#include <limits>
 #include <ranges>
 #include <type_traits>
 #include <vector>
@@ -105,6 +107,41 @@ auto overlappingScvfUpwindValue(const FVElementGeometry& fvGeometry,
     }
 
     return value;
+}
+
+/*!
+ * \ingroup PQ1BubbleDiscretization
+ * \brief The upwind value of overlappingScvfUpwindValue limited to the range of the dof values of the element
+ *
+ * The value lies between the smallest and the largest dof value of the element, so transported quantities that
+ * are bounded at the dofs, like mobilities or mole fractions, stay bounded on the face. For fields that are linear
+ * in space the limit is not active, since such a field takes its extreme values in the element at vertices.
+ *
+ * \param fvGeometry The element finite volume geometry bound to the element of the face
+ * \param scvf An overlapping sub-control volume face
+ * \param bubbleIsUpwind Whether the flow over the face leaves the overlapping sub-control volume
+ * \param dofValue Callable returning the scalar transported quantity of a local dof, `dofValue(localDof)`
+ */
+template<class FVElementGeometry, class DofValue>
+auto boundedOverlappingScvfUpwindValue(const FVElementGeometry& fvGeometry,
+                                       const typename FVElementGeometry::SubControlVolumeFace& scvf,
+                                       bool bubbleIsUpwind,
+                                       const DofValue& dofValue)
+{
+    using LocalDof = std::ranges::range_value_t<decltype(localDofs(fvGeometry))>;
+    using Value = std::decay_t<std::invoke_result_t<const DofValue&, const LocalDof&>>;
+    static_assert(std::is_arithmetic_v<Value>, "The bounded upwind value is defined for scalar quantities");
+
+    Value lower = std::numeric_limits<Value>::max();
+    Value upper = std::numeric_limits<Value>::lowest();
+    for (const auto& localDof : localDofs(fvGeometry))
+    {
+        const Value v = dofValue(localDof);
+        lower = std::min(lower, v);
+        upper = std::max(upper, v);
+    }
+
+    return std::clamp(overlappingScvfUpwindValue(fvGeometry, scvf, bubbleIsUpwind, dofValue), lower, upper);
 }
 
 } // end namespace Dumux

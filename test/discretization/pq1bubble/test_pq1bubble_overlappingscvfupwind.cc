@@ -10,8 +10,10 @@
  *
  * For a field that is linear in space, the value has to equal the field at the face center for both flow
  * directions, and the advective balance over the overlapping sub-control volume for a uniform velocity has to
- * equal its volume times the directional derivative of the field. The grids have randomly displaced vertices,
- * so the quadrilaterals and hexahedra are not parallelograms or parallelepipeds.
+ * equal its volume times the directional derivative of the field. The value limited to the range of the dof
+ * values of the element is exact for such fields as well, and the CVFE upwind scheme transports it.
+ * The grids have randomly displaced vertices, so the quadrilaterals and hexahedra are not parallelograms or
+ * parallelepipeds.
  */
 #include <config.h>
 
@@ -24,6 +26,7 @@
 #include <numeric>
 #include <random>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include <dune/common/exceptions.hh>
@@ -34,8 +37,10 @@
 #include <dune/grid/uggrid.hh>
 
 #include <dumux/common/initialize.hh>
+#include <dumux/common/parameters.hh>
 #include <dumux/discretization/pq1bubble/fvgridgeometry.hh>
 #include <dumux/discretization/pq1bubble/overlappingscvfupwind.hh>
+#include <dumux/flux/upwindscheme.hh>
 
 namespace Dumux {
 
@@ -170,6 +175,8 @@ void testOverlappingScvfUpwindValue(const GridView& gridView, const std::string&
                 maxValueError = std::max(maxValueError, (value - exact).two_norm());
                 const auto scalarValue = overlappingScvfUpwindValue(fvGeometry, scvf, bubbleIsUpwind, firstComponent);
                 maxValueError = std::max(maxValueError, std::abs(scalarValue - exact[0]));
+                const auto boundedValue = boundedOverlappingScvfUpwindValue(fvGeometry, scvf, bubbleIsUpwind, firstComponent);
+                maxValueError = std::max(maxValueError, std::abs(boundedValue - exact[0]));
             }
 
             const auto& bubbleScv = fvGeometry.scv(scvf.insideScvIdx());
@@ -204,30 +211,135 @@ void testOverlappingScvfUpwindValue(const GridView& gridView, const std::string&
         DUNE_THROW(Dune::Exception, name << ": the balance check does not detect the error of the mean of the two dof values");
 }
 
+// element variables that are the transported quantity of each local dof
+struct DofValues
+{
+    struct Problem { std::string paramGroup() const { return ""; } };
+    struct GridVariables { Problem problem() const { return {}; } };
+
+    std::vector<double> values;
+
+    GridVariables gridVolVars() const { return {}; }
+
+    double operator[](std::size_t localIdx) const
+    { return values[localIdx]; }
+
+    template<class LocalDof> requires (!std::is_integral_v<LocalDof>)
+    double operator[](const LocalDof& localDof) const
+    { return values[localDof.index()]; }
+};
+
+template<class FVElementGeometry>
+struct FaceFluxVariables
+{
+    const FVElementGeometry& fvGeometry_;
+    const DofValues& elemVars_;
+    const typename FVElementGeometry::SubControlVolumeFace& scvf_;
+
+    const FVElementGeometry& fvGeometry() const { return fvGeometry_; }
+    const DofValues& elemVolVars() const { return elemVars_; }
+    const auto& scvFace() const { return scvf_; }
+};
+
+// For random dof values, the bounded value lies in the range of the dof values of the element and equals
+// the reconstructed value where that does. The upwind scheme transports it on overlapping faces and the
+// weighted mean of the two dof values on the other faces.
+template<class GridView>
+void testBoundedOverlappingScvfUpwindValue(const GridView& gridView, const std::string& name, std::mt19937& generator)
+{
+    using GridGeometry = PQ1BubbleFVGridGeometry<double, GridView, true>;
+    std::uniform_real_distribution<double> uniform(0.0, 1.0);
+    static const double upwindWeight = getParam<double>("Flux.UpwindWeight");
+
+    GridGeometry gridGeometry(gridView);
+    auto fvGeometry = localView(gridGeometry);
+
+    std::size_t numOverlappingScvfs = 0;
+    std::size_t numLimited = 0;
+    double maxUpwindSchemeError = 0.0;
+    for (const auto& element : elements(gridView))
+    {
+        fvGeometry.bind(element);
+        DofValues elemVars;
+        for (std::size_t i = 0; i < fvGeometry.numLocalDofs(); ++i)
+            elemVars.values.push_back(uniform(generator));
+        const auto [lower, upper] = std::ranges::minmax(elemVars.values);
+        const auto dofValue = [&](const auto& localDof) { return elemVars[localDof]; };
+        const auto upwindTerm = [](double value) { return value; };
+
+        for (const auto& scvf : scvfs(fvGeometry))
+        {
+            if (scvf.boundary())
+                continue;
+
+            const FaceFluxVariables<decltype(fvGeometry)> fluxVars{fvGeometry, elemVars, scvf};
+            for (const double flux : {1.5, -1.5})
+            {
+                const double upwindFlux = UpwindScheme<GridGeometry>::apply(fluxVars, upwindTerm, flux, 0);
+                const bool insideIsUpwind = flux > 0.0;
+
+                if (!scvf.isOverlapping())
+                {
+                    const double upwind = insideIsUpwind ? elemVars[scvf.insideScvIdx()] : elemVars[scvf.outsideScvIdx()];
+                    const double downwind = insideIsUpwind ? elemVars[scvf.outsideScvIdx()] : elemVars[scvf.insideScvIdx()];
+                    maxUpwindSchemeError = std::max(maxUpwindSchemeError,
+                        std::abs(upwindFlux - flux*(upwindWeight*upwind + (1.0 - upwindWeight)*downwind)));
+                    continue;
+                }
+
+                ++numOverlappingScvfs;
+                const double value = overlappingScvfUpwindValue(fvGeometry, scvf, insideIsUpwind, dofValue);
+                const double bounded = boundedOverlappingScvfUpwindValue(fvGeometry, scvf, insideIsUpwind, dofValue);
+                if (bounded < lower || bounded > upper)
+                    DUNE_THROW(Dune::Exception, name << ": bounded value " << bounded << " outside [" << lower << ", " << upper << "]");
+                if (value < lower || value > upper)
+                    ++numLimited;
+                else if (bounded != value)
+                    DUNE_THROW(Dune::Exception, name << ": bounded value " << bounded << " differs from " << value << " in the range");
+
+                maxUpwindSchemeError = std::max(maxUpwindSchemeError, std::abs(upwindFlux - flux*bounded));
+            }
+        }
+    }
+
+    std::cout << name << ": " << numLimited << " of " << numOverlappingScvfs << " overlapping face values limited for random dof values"
+              << ", max upwind scheme error " << maxUpwindSchemeError << std::endl;
+
+    if (numLimited == 0)
+        DUNE_THROW(Dune::Exception, name << ": no reconstructed value outside the range of the dof values, the limit is not tested");
+    if (maxUpwindSchemeError > 1e-14)
+        DUNE_THROW(Dune::Exception, name << ": upwind scheme differs from the expected upwind value by " << maxUpwindSchemeError);
+}
+
 } // end namespace Dumux
 
 int main(int argc, char* argv[])
 {
     using namespace Dumux;
     initialize(argc, argv);
+    Parameters::init([](auto& params){ params["Flux.UpwindWeight"] = "0.75"; });
 
     std::mt19937 generator(42);
 
     {
         const auto grid = makePerturbedGrid<2>(true, 4, 0.15, generator);
         testOverlappingScvfUpwindValue(grid->leafGridView(), "triangles", true, generator);
+        testBoundedOverlappingScvfUpwindValue(grid->leafGridView(), "triangles", generator);
     }
     {
         const auto grid = makePerturbedGrid<2>(false, 4, 0.15, generator);
         testOverlappingScvfUpwindValue(grid->leafGridView(), "quadrilaterals", false, generator);
+        testBoundedOverlappingScvfUpwindValue(grid->leafGridView(), "quadrilaterals", generator);
     }
     {
         const auto grid = makePerturbedGrid<3>(true, 3, 0.15, generator);
         testOverlappingScvfUpwindValue(grid->leafGridView(), "tetrahedra", true, generator);
+        testBoundedOverlappingScvfUpwindValue(grid->leafGridView(), "tetrahedra", generator);
     }
     {
         const auto grid = makePerturbedGrid<3>(false, 3, 0.15, generator);
         testOverlappingScvfUpwindValue(grid->leafGridView(), "hexahedra", true, generator);
+        testBoundedOverlappingScvfUpwindValue(grid->leafGridView(), "hexahedra", generator);
     }
 
     return 0;

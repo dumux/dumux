@@ -13,4 +13,6 @@ the element degree of freedom.
 The faces of the overlapping control volume only enter the balance of the element degree of freedom.
 `Dumux::overlappingScvfUpwindValue` reconstructs the value transported over such a face from the upwind side
 such that it is exact for fields that are linear in space. The Navier-Stokes momentum model uses it for the
-advective momentum flux.
+advective momentum flux. The CVFE upwind scheme of the porous-medium models limits it to the range of the dof
+values of the element (`Dumux::boundedOverlappingScvfUpwindValue`), so that bounded upwind terms like mobilities
+stay bounded.

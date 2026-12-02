@@ -12,8 +12,12 @@
 #ifndef DUMUX_DISCRETIZATION_UPWINDSCHEME_HH
 #define DUMUX_DISCRETIZATION_UPWINDSCHEME_HH
 
+#include <cassert>
+#include <cmath>
+
 #include <dumux/common/parameters.hh>
 #include <dumux/discretization/method.hh>
+#include <dumux/discretization/pq1bubble/overlappingscvfupwind.hh>
 
 namespace Dumux {
 
@@ -60,6 +64,22 @@ Scalar upwindSchemeMultiplier(const ElemVolVars& elemVolVars,
                                   upwindTerm, flux, phaseIdx, upwindWeight);
 }
 
+/*!
+ * \brief returns the upwind factor which is multiplied to the advective flux across a face of an overlapping
+ *        sub-control volume, see boundedOverlappingScvfUpwindValue
+ */
+template<class FVElementGeometry, class ElemVars, class UpwindTermFunction, class Scalar>
+Scalar overlappingScvfUpwindSchemeMultiplier(const FVElementGeometry& fvGeometry,
+                                             const ElemVars& elemVars,
+                                             const typename FVElementGeometry::SubControlVolumeFace& scvf,
+                                             const UpwindTermFunction& upwindTerm,
+                                             Scalar flux)
+{
+    using std::signbit;
+    const auto dofUpwindTerm = [&](const auto& localDof) { return upwindTerm(elemVars[localDof]); };
+    return boundedOverlappingScvfUpwindValue(fvGeometry, scvf, !signbit(flux), dofUpwindTerm);
+}
+
 } // end namespace Detail
 
 //! Upwind scheme for control-volume finite element methods (uses the standard scheme)
@@ -67,16 +87,31 @@ template<class GridGeometry, class DM>
 class UpwindSchemeImpl<GridGeometry, DiscretizationMethods::CVFE<DM>>
 {
 public:
-    //! applies a simple upwind scheme to the precalculated advective flux
+    /*!
+     * \brief applies a simple upwind scheme to the precalculated advective flux
+     * \note On the faces of an overlapping sub-control volume, the upwind term is reconstructed from the
+     *       upwind side and limited to the range of the dof values of the element
+     *       (Detail::overlappingScvfUpwindSchemeMultiplier); it does not depend on `Flux.UpwindWeight`.
+     */
     template<class FluxVariables, class UpwindTermFunction, class Scalar>
     static Scalar apply(const FluxVariables& fluxVars,
                         const UpwindTermFunction& upwindTerm,
                         Scalar flux, int phaseIdx)
     {
-        return apply(fluxVars.elemVolVars(), fluxVars.scvFace(), upwindTerm, flux, phaseIdx);
+        const auto& scvf = fluxVars.scvFace();
+        if constexpr (requires { scvf.isOverlapping(); })
+            if (scvf.isOverlapping())
+                return flux*Detail::overlappingScvfUpwindSchemeMultiplier(
+                    fluxVars.fvGeometry(), fluxVars.elemVolVars(), scvf, upwindTerm, flux
+                );
+
+        return apply(fluxVars.elemVolVars(), scvf, upwindTerm, flux, phaseIdx);
     }
 
-    //! applies a simple upwind scheme to the precalculated advective flux across the given scvf
+    /*!
+     * \brief applies a simple upwind scheme to the precalculated advective flux across the given scvf
+     * \note Faces of an overlapping sub-control volume need the element geometry, see the overload taking the flux variables.
+     */
     template<class ElemVolVars, class SubControlVolumeFace, class UpwindTermFunction, class Scalar>
     static Scalar apply(const ElemVolVars& elemVolVars,
                         const SubControlVolumeFace& scvf,
@@ -93,6 +128,9 @@ public:
                              const UpwindTermFunction& upwindTerm,
                              Scalar flux, int phaseIdx)
     {
+        if constexpr (requires { scvf.isOverlapping(); })
+            assert(!scvf.isOverlapping());
+
         return Detail::upwindSchemeMultiplier(elemVolVars, scvf, upwindTerm, flux, phaseIdx);
     }
 };
