@@ -24,6 +24,7 @@
 #ifndef DUMUX_SOLIDMECHANICS_HYPERELASTIC_VOLISO_LOCAL_RESIDUAL_HH
 #define DUMUX_SOLIDMECHANICS_HYPERELASTIC_VOLISO_LOCAL_RESIDUAL_HH
 
+#include <type_traits>
 #include <vector>
 
 #include <dune/common/fmatrix.hh>
@@ -33,7 +34,9 @@
 #include <dumux/common/numeqvector.hh>
 #include <dumux/common/typetraits/localdofs_.hh>
 #include <dumux/discretization/defaultlocaloperator.hh>
+#include <dumux/discretization/extrusion.hh>
 #include <dumux/discretization/cvfe/quadraturerules.hh>
+#include <dumux/discretization/fem/interpolationpointdata.hh>
 
 namespace Dumux {
 
@@ -48,6 +51,15 @@ namespace Dumux {
  * \f$ \mathbf{f} \f$ through `source`. The scalar \f$ p \f$ is `volumetricStressPressure`, here the
  * pressure \f$ p_s \f$ of the pressure subdomain; derived residuals may add further pressures.
  * The residual is quasi-static (no storage term).
+ *
+ * With a rotational extrusion of a 2D grid (`RotationalExtrusion<radAx>`, axisymmetric and torsion-free), the
+ * grid is the meridian plane with the reference radius \f$ R \f$ as coordinate `radAx` and the axis at
+ * \f$ R = 0 \f$. The deformation gradient is 3x3, with the hoop stretch \f$ F_{\Theta\Theta} = 1 + d_R/R \f$ as
+ * entry (2, 2), the problem's isochoric stress receives this 3x3 \f$ \mathbf{F} \f$ and returns the 3x3 stress,
+ * and \f$ J \f$ and \f$ \mathbf{F}^{-\top} \f$ of the volumetric stress are those of the 3x3 tensor. The hoop
+ * stress \f$ P_{\Theta\Theta} \f$ enters the radial balance as a body force
+ * \f$ -P_{\Theta\Theta}/R \, \mathbf{e}_R \f$ in the control volume integral and as
+ * \f$ \int P_{\Theta\Theta} w_R / R \f$ in the Galerkin terms. No quadrature point may lie on the axis.
  */
 template<class TypeTag>
 class HyperelasticVolIsoMomentumLocalResidual : public DiscretizationDefaultLocalOperator<TypeTag>
@@ -60,8 +72,17 @@ class HyperelasticVolIsoMomentumLocalResidual : public DiscretizationDefaultLoca
     using ElementDiscretization = typename GridDiscretization::LocalView;
     using GridView = typename GridDiscretization::GridView;
     using Indices = typename GetPropType<TypeTag, Properties::ModelTraits>::Indices;
-    using Tensor = Dune::FieldMatrix<Scalar, GridView::dimension, GridView::dimension>;
+    using Element = typename GridView::template Codim<0>::Entity;
     static constexpr int dim = GridView::dimension;
+
+    using Extrusion = Extrusion_t<GridDiscretization>;
+    static constexpr bool isAxisymmetric = dim == 2 && isRotationalExtrusion<Extrusion>;
+    static_assert(dim == 2 || !isRotationalExtrusion<Extrusion>, "Rotational extrusion is only implemented for 2D grids");
+    static_assert(!std::is_same_v<Extrusion, SphericalExtrusion>, "Spherical extrusion is not implemented");
+
+    //! The deformation gradient and the stress: 3x3 for a rotational extrusion, the hoop entry is (2, 2)
+    static constexpr int tensorSize = isAxisymmetric ? 3 : dim;
+    using Tensor = Dune::FieldMatrix<Scalar, tensorSize, tensorSize>;
 
     using GridVariables = GetPropType<TypeTag, Properties::GridVariables>;
     using ElementVariables = typename GridVariables::GridVariablesCache::LocalView;
@@ -74,7 +95,32 @@ public:
                                 const auto&, bool) const
     { return NumEqVector(0.0); }
 
-    //! FE contributions of stress divergence and body force for non-CV dofs (e.g. PQ2 hybrid)
+    //! Body force over a control volume, minus the hoop stress term for a rotational extrusion
+    template<class SubControlVolume>
+    NumEqVector sourceIntegral(const ElementDiscretization& elemDisc,
+                               const ElementVariables& elemVars,
+                               const SubControlVolume& scv) const
+    {
+        NumEqVector source = ParentType::sourceIntegral(elemDisc, elemVars, scv);
+        if constexpr (isAxisymmetric)
+        {
+            const auto& problem = this->asImp().problem();
+            using LocalBasis = std::decay_t<decltype(elemDisc.feLocalBasis())>;
+            using ShapeData = FEInterpolationPointData<typename Element::Geometry::GlobalCoordinate, LocalBasis>;
+            for (const auto& qpData : CVFE::quadratureRule(elemDisc, scv))
+            {
+                const auto& ipData = qpData.ipData();
+                const ShapeData shapeData(elemDisc.elementGeometry(), ipData.local(), ipData.global(), elemDisc.feLocalBasis());
+                const auto F = deformationGradient_(elemDisc, elemVars, shapeData, ipData);
+                const auto P = firstPiolaKirchhoffStressTensor_(problem, F, elemDisc, ipData);
+                // Axisymmetric problems: the hoop stress P[2][2] acts as a body force in the radial direction (x or y)
+                source[Indices::momentum(Extrusion::radialAxis)] -= qpData.weight()*P[2][2]/ipData.global()[Extrusion::radialAxis];
+            }
+        }
+        return source;
+    }
+
+    //! FE contributions of stress divergence and body force (and the hoop stress for a rotational extrusion) for non-CV dofs (e.g. PQ2 hybrid)
     void addToElementFluxAndSourceResidual(ElementResidualVector& residual,
                                            const Problem& problem,
                                            const auto& element,
@@ -88,11 +134,12 @@ public:
 
             for (const auto& qpData : CVFE::quadratureRule(elemDisc, element))
             {
-                const auto& ipCache = cache(elemVars, qpData.ipData());
+                const auto& ipData = qpData.ipData();
+                const auto& ipCache = cache(elemVars, ipData);
 
-                const auto F = deformationGradient_(elemDisc, elemVars, ipCache);
-                const auto P = firstPiolaKirchhoffStressTensor_(problem, F, elemDisc, qpData.ipData());
-                const auto f = problem.source(elemDisc, elemVars, qpData.ipData());
+                const auto F = deformationGradient_(elemDisc, elemVars, ipCache, ipData);
+                const auto P = firstPiolaKirchhoffStressTensor_(problem, F, elemDisc, ipData);
+                const auto f = problem.source(elemDisc, elemVars, ipData);
                 const auto& shapeValues = ipCache.shapeValues();
 
                 for (const auto& nonCVdof : nonCVLocalDofs(elemDisc))
@@ -104,6 +151,10 @@ public:
                             residual[idx][Indices::momentum(i)] += P[i][j] * ipCache.gradN(idx)[j] * qpData.weight();
                         residual[idx][Indices::momentum(i)] -= f[Indices::momentum(i)] * shapeValues[idx][0] * qpData.weight();
                     }
+                    // Axisymmetric problems: the hoop stress P[2][2] tested with w_R/R, the radial direction R is x or y
+                    if constexpr (isAxisymmetric)
+                        residual[idx][Indices::momentum(Extrusion::radialAxis)]
+                            += P[2][2] * shapeValues[idx][0] / ipData.global()[Extrusion::radialAxis] * qpData.weight();
                 }
             }
         }
@@ -121,9 +172,9 @@ public:
 
         for (const auto& qpData : CVFE::quadratureRule(elemDisc, scvf))
         {
-            const auto& ipCache = cache(elemVars, qpData.ipData());
-            const auto F = deformationGradient_(elemDisc, elemVars, ipCache);
-            const auto P = firstPiolaKirchhoffStressTensor_(problem, F, elemDisc, qpData.ipData());
+            const auto& ipData = qpData.ipData();
+            const auto F = deformationGradient_(elemDisc, elemVars, cache(elemVars, ipData), ipData);
+            const auto P = firstPiolaKirchhoffStressTensor_(problem, F, elemDisc, ipData);
 
             for (int i = 0; i < dim; ++i)
                 for (int j = 0; j < dim; ++j)
@@ -140,17 +191,27 @@ public:
     { return problem.couplingManager().pressure(elemDisc, ipData); }
 
 private:
-    template<class IpCache>
+    template<class ShapeData, class IpData>
     Tensor deformationGradient_(const ElementDiscretization& elemDisc,
                                 const ElementVariables& elemVars,
-                                const IpCache& ipCache) const
+                                const ShapeData& shapeData,
+                                const IpData& ipData) const
     {
         Tensor F(0.0);
         for (const auto& localDof : localDofs(elemDisc))
-            for (int d = 0; d < dim; ++d)
-                F[d].axpy(elemVars[localDof].displacement(d), ipCache.gradN(localDof.index()));
-        for (int d = 0; d < dim; ++d)
-            F[d][d] += 1.0;
+        {
+            const auto idx = localDof.index();
+            for (int i = 0; i < dim; ++i)
+                for (int j = 0; j < dim; ++j)
+                    F[i][j] += elemVars[localDof].displacement(i)*shapeData.gradN(idx)[j];
+            // Axisymmetric problems: the hoop stretch 1 + d_R/R is always F[2][2], the radial direction R is x or y
+            if constexpr (isAxisymmetric)
+                F[2][2] += shapeData.shapeValues()[idx][0]*elemVars[localDof].displacement(Extrusion::radialAxis);
+        }
+        if constexpr (isAxisymmetric)
+            F[2][2] /= ipData.global()[Extrusion::radialAxis];
+        for (int i = 0; i < tensorSize; ++i)
+            F[i][i] += 1.0;
         return F;
     }
 
@@ -165,8 +226,8 @@ private:
         Tensor Finv(F);
         Finv.invert();
         const Scalar pJ = this->asImp().volumetricStressPressure(problem, elemDisc, ipData)*F.determinant();
-        for (int i = 0; i < dim; ++i)
-            for (int j = 0; j < dim; ++j)
+        for (int i = 0; i < tensorSize; ++i)
+            for (int j = 0; j < tensorSize; ++j)
                 P[i][j] += pJ*Finv[j][i];
 
         return P;
@@ -191,8 +252,6 @@ class HyperelasticVolIsoPressureLocalResidual : public DiscretizationDefaultLoca
     using NumEqVector = Dumux::NumEqVector<GetPropType<TypeTag, Properties::PrimaryVariables>>;
     using GridDiscretization = GetPropType<TypeTag, Properties::GridGeometry>;
     using ElementDiscretization = typename GridDiscretization::LocalView;
-    using GridView = typename GridDiscretization::GridView;
-    using Tensor = Dune::FieldMatrix<Scalar, GridView::dimension, GridView::dimension>;
 
     using GridVariables = GetPropType<TypeTag, Properties::GridVariables>;
     using ElementVariables = typename GridVariables::GridVariablesCache::LocalView;
@@ -228,7 +287,7 @@ public:
 
         for (const auto& qpData : CVFE::quadratureRule(elemDisc, scv, QuadratureRules::DuneQuadrature<3>{}))
         {
-            const Tensor F = problem.couplingManager().deformationGradient(elemDisc, qpData.ipData());
+            const auto F = problem.couplingManager().deformationGradient(elemDisc, qpData.ipData());
             const Scalar J = F.determinant();
             const Scalar psEq = problem.volumetricPressure(J);
 
@@ -263,7 +322,7 @@ public:
 
             for (const auto& qpData : CVFE::quadratureRule(elemDisc, element, QuadratureRules::DuneQuadrature<3>{}))
             {
-                const Tensor F = problem.couplingManager().deformationGradient(elemDisc, qpData.ipData());
+                const auto F = problem.couplingManager().deformationGradient(elemDisc, qpData.ipData());
                 const Scalar J = F.determinant();
                 const Scalar psEq = problem.volumetricPressure(J);
 

@@ -22,13 +22,10 @@
 #include <dune/grid/yaspgrid.hh>
 
 #include <dumux/common/properties.hh>
-#include <dumux/discretization/box.hh>
-#include <dumux/discretization/extrusion.hh>
-#include <dumux/discretization/pq2.hh>
-#include <dumux/discretization/cvfe/quadraturerules.hh>
 #include <dumux/solidmechanics/elastic/model.hh>
 #include <dumux/solidmechanics/hyperelastic/model.hh>
 
+#include <test/solidmechanics/rotationalextrusion/gridgeometry.hh>
 #include <test/solidmechanics/rotationalextrusion/spatialparams.hh>
 
 #ifndef SOLID_MODEL
@@ -38,42 +35,6 @@
 #ifndef DISCRETIZATION_MODEL
 #define DISCRETIZATION_MODEL PQ2FEModel
 #endif
-
-namespace Dumux::AxisymmetricSolid::Detail {
-
-//! The grid geometry of a discretization with the rotational extrusion about the y-axis
-template<class Scalar, class GridView, bool enableCache, class DiscretizationModel>
-struct RotationalGridGeometry;
-
-template<class Scalar, class GridView, bool enableCache>
-struct RotationalGridGeometry<Scalar, GridView, enableCache, Properties::TTag::BoxModel>
-{
-    struct Traits : public BoxDefaultGridGeometryTraits<GridView>
-    { using Extrusion = RotationalExtrusion<0>; };
-    using type = BoxFVGridGeometry<Scalar, GridView, enableCache, Traits>;
-};
-
-template<class Scalar, class GridView, bool enableCache>
-struct RotationalGridGeometry<Scalar, GridView, enableCache, Properties::TTag::PQ2HybridModel>
-{
-    template<int order> using Rule = QuadratureRules::DuneQuadrature<order>;
-    using QuadratureTraits = PQ2QuadratureTraits<GridView, Rule<3>, Rule<3>, Rule<5>, Rule<5>, Rule<5>>;
-    struct Traits : public PQ2DefaultGridGeometryTraits<GridView, PQ2MapperTraits<GridView>, QuadratureTraits>
-    { using Extrusion = RotationalExtrusion<0>; };
-    using type = PQ2FVGridGeometry<Scalar, GridView, enableCache, Traits>;
-};
-
-template<class Scalar, class GridView, bool enableCache>
-struct RotationalGridGeometry<Scalar, GridView, enableCache, Properties::TTag::PQ2FEModel>
-{
-    template<int order> using Rule = QuadratureRules::DuneQuadrature<order>;
-    using QuadratureTraits = Experimental::PQ2FEQuadratureTraits<GridView, Rule<5>, Rule<5>, Rule<5>>;
-    struct Traits : public Experimental::PQ2FEDefaultGridDiscretizationTraits<GridView, Scalar, PQ2MapperTraits<GridView>, QuadratureTraits>
-    { using Extrusion = RotationalExtrusion<0>; };
-    using type = Experimental::PQ2FEGridDiscretization<Scalar, GridView, enableCache, Traits>;
-};
-
-} // end namespace Dumux::AxisymmetricSolid::Detail
 
 namespace Dumux::Properties {
 

@@ -22,6 +22,7 @@
 #include <dumux/common/numeqvector.hh>
 #include <dumux/common/typetraits/localdofs_.hh>
 #include <dumux/discretization/defaultlocaloperator.hh>
+#include <dumux/discretization/extrusion.hh>
 #include <dumux/discretization/cvfe/quadraturerules.hh>
 #include <dumux/solidmechanics/hyperelastic_voliso/localresidual.hh>
 
@@ -47,6 +48,7 @@ class PoroElasticLargeDefMomentumLocalResidual
     using Problem = GetPropType<TypeTag, Properties::Problem>;
     using GridDiscretization = GetPropType<TypeTag, Properties::GridGeometry>;
     using ElementDiscretization = typename GridDiscretization::LocalView;
+    static_assert(!isRotationalExtrusion<Extrusion_t<GridDiscretization>>, "Rotational extrusion is not implemented");
 
 public:
     using ParentType::ParentType;
