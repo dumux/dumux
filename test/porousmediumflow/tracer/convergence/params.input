@@ -1,0 +1,16 @@
+[Grid]
+Cells = 16
+Displacement = 0.2
+Seed = 1
+
+[TimeLoop]
+TEnd = 0.25
+CourantNumber = 0.5
+
+[Problem]
+Name = tracer_convergence
+EnableGravity = false
+Velocity = 1.0 0.5
+
+[Newton]
+MaxRelativeShift = 1e-10
