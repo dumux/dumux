@@ -1,0 +1,24 @@
+[Grid]
+LowerLeft = 0 -0.025
+UpperRight = 1 0.025
+Cells = 320 4
+
+[Problem]
+Name = test_hyperelastic_rotationalextrusion_plate_pq2fe
+Force = 1.0
+ProfileRadius = 0.9
+DeflectionTolerance = 0.02
+ProfileTolerance = 0.03
+
+[SpatialParams]
+YoungsModulus = 1e6
+PoissonRatio = 0.3
+
+[Newton]
+EnableShiftCriterion = false
+EnableResidualCriterion = true
+ResidualReduction = 1e-6
+Verbosity = 1
+
+[Assembly]
+NumericDifference.BaseEpsilon = 1e-8
