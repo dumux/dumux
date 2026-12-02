@@ -1,0 +1,21 @@
+[Grid]
+LowerLeft = 1 0
+UpperRight = 2 0.5
+Cells = 8 8
+
+[Problem]
+Name = test_hyperelastic_rotationalextrusion_annulus_pq2fe
+Pressure = 1e-2
+
+[SpatialParams]
+YoungsModulus = 1e6
+PoissonRatio = 0.3
+
+[Newton]
+EnableShiftCriterion = false
+EnableResidualCriterion = true
+ResidualReduction = 1e-7
+Verbosity = 1
+
+[Assembly]
+NumericDifference.BaseEpsilon = 1e-8
