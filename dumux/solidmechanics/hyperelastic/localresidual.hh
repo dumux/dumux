@@ -13,16 +13,18 @@
 #define DUMUX_SOLIDMECHANICS_HYPERELASTIC_LOCAL_RESIDUAL_HH
 
 #include <ranges>
+#include <type_traits>
 #include <utility>
 
 #include <dune/common/fmatrix.hh>
-#include <dune/common/fvector.hh>
 
 #include <dumux/common/properties.hh>
 #include <dumux/common/numeqvector.hh>
 #include <dumux/common/typetraits/localdofs_.hh>
 #include <dumux/discretization/defaultlocaloperator.hh>
+#include <dumux/discretization/extrusion.hh>
 #include <dumux/discretization/cvfe/quadraturerules.hh>
+#include <dumux/discretization/fem/interpolationpointdata.hh>
 
 namespace Dumux {
 
@@ -52,6 +54,20 @@ namespace Dumux {
  * `firstPiolaKirchhoffStressTensor(F, dF/dt, elemDisc, ipData)`, which allows rate-dependent laws.
  * Degrees of freedom with a control volume use the acceleration of the degree of freedom (lumped
  * mass), all others the interpolated acceleration at the element quadrature points (consistent mass).
+ *
+ * With a rotational extrusion of a 2D grid (`RotationalExtrusion<radAx>`, axisymmetric and torsion-free), the
+ * grid is the meridian plane with the reference radius \f$ R \f$ as coordinate `radAx` and the axis at
+ * \f$ R = 0 \f$. The extrusion contributes the factor \f$ 2\pi R \f$ to all quadrature weights. The deformation
+ * gradient is 3x3, with the in-plane block in the first two rows and columns and the hoop stretch
+ * \f$ F_{\Theta\Theta} = 1 + d_R/R \f$ as entry (2, 2). The problem's stress functions above receive this 3x3
+ * \f$ \mathbf{F} \f$ (and \f$ \dot{\mathbf{F}} \f$ with \f$ \dot{F}_{\Theta\Theta} = \dot{d}_R/R \f$) and return the
+ * 3x3 \f$ \mathbf{P} \f$, i.e. they implement the three-dimensional material law. For an isotropic law,
+ * \f$ \mathbf{P} \f$ is block-diagonal: its in-plane block acts as the flux, and the hoop stress
+ * \f$ P_{\Theta\Theta} \f$ enters the radial balance,
+ * \f[ -\frac{1}{R} \frac{\partial (R P_{RR})}{\partial R} - \frac{\partial P_{RZ}}{\partial Z}
+ *     + \frac{P_{\Theta\Theta}}{R} = f_R, \f]
+ * as a body force \f$ -P_{\Theta\Theta}/R \, \mathbf{e}_R \f$ in the control volume integral and as
+ * \f$ \int P_{\Theta\Theta} w_R / R \f$ in the Galerkin terms. No quadrature point may lie on the axis.
  */
 template<class TypeTag>
 class HyperelasticLocalResidual
@@ -70,8 +86,15 @@ class HyperelasticLocalResidual
     using LocalDof = std::ranges::range_value_t<decltype(localDofs(std::declval<const ElementDiscretization&>()))>;
 
     static constexpr int dim = GridView::dimension;
-    using Tensor = Dune::FieldMatrix<Scalar, dim, dim>;
-    using Vector = Dune::FieldVector<Scalar, dim>;
+
+    using Extrusion = Extrusion_t<GridDiscretization>;
+    static constexpr bool isAxisymmetric = dim == 2 && isRotationalExtrusion<Extrusion>;
+    static_assert(dim == 2 || !isRotationalExtrusion<Extrusion>, "Rotational extrusion is only implemented for 2D grids");
+    static_assert(!std::is_same_v<Extrusion, SphericalExtrusion>, "Spherical extrusion is not implemented");
+
+    //! The deformation gradient and the stress: 3x3 for a rotational extrusion, the hoop entry is (2, 2)
+    static constexpr int tensorSize = isAxisymmetric ? 3 : dim;
+    using Tensor = Dune::FieldMatrix<Scalar, tensorSize, tensorSize>;
 
     static constexpr bool hasInertia = requires(const Problem& p, const ElementDiscretization& ed,
                                                 const ElementVariables& ev, const LocalDof& localDof)
@@ -90,7 +113,7 @@ public:
                                 const SubControlVolume&, bool) const
     { return NumEqVector(0.0); }
 
-    //! Body force minus inertia (lumped) over a control volume
+    //! Body force minus inertia (lumped) over a control volume, minus the hoop stress term for a rotational extrusion
     template<class SubControlVolume>
     NumEqVector sourceIntegral(const ElementDiscretization& elemDisc,
                                const ElementVariables& elemVars,
@@ -106,6 +129,15 @@ public:
             {
                 const LocalDof localDof(scv.localDofIndex(), scv.dofIndex(), scv.elementIndex());
                 value.axpy(-problem.solidDensity(elemDisc, ipData), problem.acceleration(elemDisc, elemVars, localDof));
+            }
+            // Axisymmetric problems: the hoop stress P[2][2] acts as a body force in the radial direction (x or y)
+            if constexpr (isAxisymmetric)
+            {
+                using LocalBasis = std::decay_t<decltype(elemDisc.feLocalBasis())>;
+                using ShapeData = FEInterpolationPointData<typename Element::Geometry::GlobalCoordinate, LocalBasis>;
+                const ShapeData shapeData(elemDisc.elementGeometry(), ipData.local(), ipData.global(), elemDisc.feLocalBasis());
+                const auto P = stress_(problem, elemDisc, elemVars, shapeData, ipData);
+                value[Extrusion::radialAxis] -= P[2][2]/ipData.global()[Extrusion::radialAxis];
             }
             source.axpy(qpData.weight(), value);
         }
@@ -131,15 +163,16 @@ public:
         {
             const auto& ipData = qpData.ipData();
             const auto P = stress_(problem, elemDisc, elemVars, cache(elemVars, ipData), ipData);
-            Vector PN;
-            P.mv(scvf.unitOuterNormal(), PN);
-            flux.axpy(-qpData.weight(), PN);
+            const auto& normal = scvf.unitOuterNormal();
+            for (int i = 0; i < dim; ++i)
+                for (int j = 0; j < dim; ++j)
+                    flux[i] -= qpData.weight()*P[i][j]*normal[j];
         }
         flux *= elemVars[elemDisc.scv(scvf.insideScvIdx())].extrusionFactor();
         return flux;
     }
 
-    //! Galerkin terms \f$ \int \mathbf{P} : \nabla \mathbf{w} + (\varrho_0 \ddot{\mathbf{u}} - \mathbf{f}) \cdot \mathbf{w} \f$ of the dofs without control volume
+    //! Galerkin terms \f$ \int \mathbf{P} : \nabla \mathbf{w} + (\varrho_0 \ddot{\mathbf{u}} - \mathbf{f}) \cdot \mathbf{w} \f$ (plus \f$ \int P_{\Theta\Theta} w_R / R \f$ for a rotational extrusion) of the dofs without control volume
     void addToElementFluxAndSourceResidual(ElementResidualVector& residual,
                                            const Problem& problem,
                                            const Element& element,
@@ -169,9 +202,15 @@ public:
                 for (const auto& localDof : nonCVLocalDofs(elemDisc))
                 {
                     const auto idx = localDof.index();
-                    Vector value;
-                    P.mv(ipCache.gradN(idx), value);
+                    const auto& gradN = ipCache.gradN(idx);
+                    NumEqVector value(0.0);
+                    for (int i = 0; i < dim; ++i)
+                        for (int j = 0; j < dim; ++j)
+                            value[i] += P[i][j]*gradN[j];
                     value.axpy(-shapeValues[idx][0], bodyForce);
+                    // Axisymmetric problems: the hoop stress P[2][2] tested with w_R/R, the radial direction R is x or y
+                    if constexpr (isAxisymmetric)
+                        value[Extrusion::radialAxis] += P[2][2]*shapeValues[idx][0]/ipData.global()[Extrusion::radialAxis];
                     residual[idx].axpy(qpData.weight(), value);
                 }
             }
@@ -188,9 +227,18 @@ private:
     {
         Tensor F(0.0);
         for (const auto& localDof : localDofs(elemDisc))
+        {
+            const auto idx = localDof.index();
             for (int i = 0; i < dim; ++i)
-                F[i].axpy(elemVars[localDof].displacement(i), shapeData.gradN(localDof.index()));
-        for (int i = 0; i < dim; ++i)
+                for (int j = 0; j < dim; ++j)
+                    F[i][j] += elemVars[localDof].displacement(i)*shapeData.gradN(idx)[j];
+            // Axisymmetric problems: the hoop stretch 1 + d_R/R is always F[2][2], the radial direction R is x or y
+            if constexpr (isAxisymmetric)
+                F[2][2] += shapeData.shapeValues()[idx][0]*elemVars[localDof].displacement(Extrusion::radialAxis);
+        }
+        if constexpr (isAxisymmetric)
+            F[2][2] /= ipData.global()[Extrusion::radialAxis];
+        for (int i = 0; i < tensorSize; ++i)
             F[i][i] += 1.0;
 
         if constexpr (hasVelocity)
@@ -198,10 +246,16 @@ private:
             Tensor Fdot(0.0);
             for (const auto& localDof : localDofs(elemDisc))
             {
+                const auto idx = localDof.index();
                 const auto v = problem.velocity(elemDisc, elemVars, localDof);
                 for (int i = 0; i < dim; ++i)
-                    Fdot[i].axpy(v[i], shapeData.gradN(localDof.index()));
+                    for (int j = 0; j < dim; ++j)
+                        Fdot[i][j] += v[i]*shapeData.gradN(idx)[j];
+                if constexpr (isAxisymmetric)
+                    Fdot[2][2] += shapeData.shapeValues()[idx][0]*v[Extrusion::radialAxis];
             }
+            if constexpr (isAxisymmetric)
+                Fdot[2][2] /= ipData.global()[Extrusion::radialAxis];
             return problem.firstPiolaKirchhoffStressTensor(F, Fdot, elemDisc, ipData);
         }
         else if constexpr (requires { problem.firstPiolaKirchhoffStressTensor(F, elemDisc, ipData); })
