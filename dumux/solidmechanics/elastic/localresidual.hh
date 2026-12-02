@@ -14,6 +14,7 @@
 #define DUMUX_SOLIDMECHANICS_ELASTIC_LOCAL_RESIDUAL_HH
 
 #include <ranges>
+#include <type_traits>
 
 #include <dune/common/fmatrix.hh>
 
@@ -22,7 +23,9 @@
 #include <dumux/common/numeqvector.hh>
 #include <dumux/common/typetraits/localdofs_.hh>
 #include <dumux/discretization/defaultlocaloperator.hh>
+#include <dumux/discretization/extrusion.hh>
 #include <dumux/discretization/cvfe/quadraturerules.hh>
+#include <dumux/discretization/fem/interpolationpointdata.hh>
 
 namespace Dumux {
 
@@ -39,6 +42,19 @@ namespace Dumux {
  * basis function. The problem then provides the body force as `source(elemDisc, elemVars, ipData)`,
  * boundary terms as `boundaryFlux(elemDisc, elemVars, ipData)` and Dirichlet conditions as
  * constraints, and the spatial parameters provide `lameParams(elemDisc, ipData)`.
+ *
+ * With a rotational extrusion of a 2D grid (`RotationalExtrusion<radAx>`, axisymmetric and torsion-free), the
+ * grid is the meridian plane with the radius \f$ R \f$ as coordinate `radAx` and the axis at \f$ R = 0 \f$.
+ * The extrusion contributes the factor \f$ 2\pi R \f$ to all quadrature weights, and the hoop strain
+ * \f$ \varepsilon_{\Theta\Theta} = u_R/R \f$ enters the stress,
+ * \f[ \boldsymbol{\sigma} = \lambda (\nabla \cdot \mathbf{u} + u_R/R) \mathbf{I} + 2\mu \boldsymbol{\varepsilon}, \quad
+ *     \sigma_{\Theta\Theta} = \lambda (\nabla \cdot \mathbf{u} + u_R/R) + 2\mu u_R/R, \f]
+ * and the radial momentum balance has the additional term \f$ \sigma_{\Theta\Theta}/R \f$,
+ * \f[ -\frac{1}{R} \frac{\partial (R \sigma_{RR})}{\partial R} - \frac{\partial \sigma_{RZ}}{\partial Z}
+ *     + \frac{\sigma_{\Theta\Theta}}{R} = f_R. \f]
+ * It is added as a body force \f$ -\sigma_{\Theta\Theta}/R \, \mathbf{e}_R \f$ to the control volume integral and as
+ * \f$ \int \sigma_{\Theta\Theta} w_R / R \f$ to the Galerkin terms. No quadrature point may lie on the axis.
+ * This is only implemented for the assembly with local degrees of freedom.
  */
 template<class TypeTag>
 class ElasticLocalResidual
@@ -62,6 +78,18 @@ class ElasticLocalResidual
     static constexpr int dimWorld = GridView::dimensionworld;
     using Scalar = GetPropType<TypeTag, Properties::Scalar>;
     using Tensor = Dune::FieldMatrix<Scalar, dim, dimWorld>;
+
+    using Extrusion = Extrusion_t<GridGeometry>;
+    static constexpr bool isAxisymmetric = dim == 2 && isRotationalExtrusion<Extrusion>;
+    static_assert(dim == 2 || !isRotationalExtrusion<Extrusion>, "Rotational extrusion is only implemented for 2D grids");
+    static_assert(!std::is_same_v<Extrusion, SphericalExtrusion>, "Spherical extrusion is not implemented");
+
+    //! The in-plane stress and, for a rotational extrusion, the hoop stress at an interpolation point
+    struct Stress
+    {
+        Tensor inPlane;
+        Scalar hoop = 0.0;
+    };
 
 public:
     using ParentType::ParentType;
@@ -101,6 +129,8 @@ public:
                             const SubControlVolumeFace& scvf,
                             const ElementFluxVariablesCache& elemFluxVarsCache) const
     {
+        static_assert(!isAxisymmetric, "Rotational extrusion is only implemented for the assembly with local degrees of freedom");
+
         // obtain force on the face from stress type
         return StressType::force(problem, element, fvGeometry, elemVolVars, scvf, elemFluxVarsCache);
     }
@@ -158,7 +188,19 @@ public:
         const auto& problem = this->asImp().problem();
         NumEqVector source(0.0);
         for (const auto& qpData : CVFE::quadratureRule(elemDisc, scv))
-            source.axpy(qpData.weight(), problem.source(elemDisc, elemVars, qpData.ipData()));
+        {
+            const auto& ipData = qpData.ipData();
+            source.axpy(qpData.weight(), problem.source(elemDisc, elemVars, ipData));
+            // Axisymmetric problems: the hoop stress acts as a body force in the radial direction (x or y)
+            if constexpr (isAxisymmetric)
+            {
+                using LocalBasis = std::decay_t<decltype(elemDisc.feLocalBasis())>;
+                using ShapeData = FEInterpolationPointData<typename Element::Geometry::GlobalCoordinate, LocalBasis>;
+                const ShapeData shapeData(elemDisc.elementGeometry(), ipData.local(), ipData.global(), elemDisc.feLocalBasis());
+                const auto stress = stress_(problem, elemDisc, elemVars, shapeData, ipData);
+                source[Indices::momentum(Extrusion::radialAxis)] -= qpData.weight()*stress.hoop/ipData.global()[Extrusion::radialAxis];
+            }
+        }
         source *= elemVars[scv].extrusionFactor();
 
         const auto& pointSources = problem.pointSources();
@@ -180,7 +222,7 @@ public:
         for (const auto& qpData : CVFE::quadratureRule(elemDisc, scvf))
         {
             const auto& ipData = qpData.ipData();
-            const auto sigma = stressTensor_(problem, elemDisc, elemVars, ipData);
+            const auto sigma = stress_(problem, elemDisc, elemVars, cache(elemVars, ipData), ipData).inPlane;
             for (int dir = 0; dir < dim; ++dir)
                 flux[Indices::momentum(dir)] -= qpData.weight()*(sigma[dir]*scvf.unitOuterNormal());
         }
@@ -190,6 +232,7 @@ public:
 
     /*!
      * \brief The Galerkin terms \f$ \int \boldsymbol{\sigma} : \nabla \mathbf{w} - \mathbf{f} \cdot \mathbf{w} \f$
+     *        (plus \f$ \int \sigma_{\Theta\Theta} w_R / R \f$ for a rotational extrusion)
      *        of the degrees of freedom without control volume (assembly with local degrees of freedom)
      */
     template<class ElementResidualVector, class ElementDiscretization, class ElementVariables>
@@ -208,7 +251,8 @@ public:
             {
                 const auto& ipData = qpData.ipData();
                 const auto& ipCache = cache(elemVars, ipData);
-                const auto sigma = stressTensor_(problem, elemDisc, elemVars, ipData);
+                const auto stress = stress_(problem, elemDisc, elemVars, ipCache, ipData);
+                const auto& sigma = stress.inPlane;
                 const auto bodyForce = problem.source(elemDisc, elemVars, ipData);
                 const auto& shapeValues = ipCache.shapeValues();
                 for (const auto& localDof : nonCVLocalDofs(elemDisc))
@@ -220,37 +264,55 @@ public:
                         residual[idx][eqIdx] += qpData.weight()*(sigma[dir]*ipCache.gradN(idx)
                                                                  - shapeValues[idx][0]*bodyForce[eqIdx]);
                     }
+                    // Axisymmetric problems: the hoop stress tested with w_R/R, the radial direction R is x or y
+                    if constexpr (isAxisymmetric)
+                        residual[idx][Indices::momentum(Extrusion::radialAxis)]
+                            += qpData.weight()*stress.hoop*shapeValues[idx][0]/ipData.global()[Extrusion::radialAxis];
                 }
             }
         }
     }
 
 private:
-    //! The stress \f$ \boldsymbol{\sigma} = \lambda \operatorname{tr}(\boldsymbol{\varepsilon}) \mathbf{I} + 2\mu \boldsymbol{\varepsilon} \f$ at an interpolation point
-    template<class ElementDiscretization, class ElementVariables, class IpData>
-    Tensor stressTensor_(const Problem& problem,
-                         const ElementDiscretization& elemDisc,
-                         const ElementVariables& elemVars,
-                         const IpData& ipData) const
+    /*!
+     * \brief The stress \f$ \boldsymbol{\sigma} = \lambda \operatorname{tr}(\boldsymbol{\varepsilon}) \mathbf{I} + 2\mu \boldsymbol{\varepsilon} \f$
+     *        at an interpolation point, with the hoop strain \f$ u_R/R \f$ in the trace and the hoop stress for a
+     *        rotational extrusion
+     */
+    template<class ElementDiscretization, class ElementVariables, class ShapeData, class IpData>
+    Stress stress_(const Problem& problem,
+                   const ElementDiscretization& elemDisc,
+                   const ElementVariables& elemVars,
+                   const ShapeData& shapeData,
+                   const IpData& ipData) const
     {
-        const auto& ipCache = cache(elemVars, ipData);
         Tensor gradU(0.0);
+        Scalar hoopStrain = 0.0;
         for (const auto& localDof : localDofs(elemDisc))
+        {
             for (int dir = 0; dir < dim; ++dir)
-                gradU[dir].axpy(elemVars[localDof].displacement(dir), ipCache.gradN(localDof.index()));
+                gradU[dir].axpy(elemVars[localDof].displacement(dir), shapeData.gradN(localDof.index()));
+            // Axisymmetric problems: the hoop strain u_R/R, the radial direction R is x or y
+            if constexpr (isAxisymmetric)
+                hoopStrain += shapeData.shapeValues()[localDof.index()][0]*elemVars[localDof].displacement(Extrusion::radialAxis);
+        }
+        if constexpr (isAxisymmetric)
+            hoopStrain /= ipData.global()[Extrusion::radialAxis];
 
         const auto& lame = problem.spatialParams().lameParams(elemDisc, ipData);
-        Tensor sigma(0.0);
-        Scalar trace = 0.0;
+        Stress stress;
+        Scalar trace = hoopStrain;
         for (int i = 0; i < dim; ++i)
             trace += gradU[i][i];
         for (int i = 0; i < dim; ++i)
         {
             for (int j = 0; j < dimWorld; ++j)
-                sigma[i][j] = lame.mu()*(gradU[i][j] + gradU[j][i]);
-            sigma[i][i] += lame.lambda()*trace;
+                stress.inPlane[i][j] = lame.mu()*(gradU[i][j] + gradU[j][i]);
+            stress.inPlane[i][i] += lame.lambda()*trace;
         }
-        return sigma;
+        if constexpr (isAxisymmetric)
+            stress.hoop = lame.lambda()*trace + 2.0*lame.mu()*hoopStrain;
+        return stress;
     }
 };
 
