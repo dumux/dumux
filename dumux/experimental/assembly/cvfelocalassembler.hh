@@ -94,29 +94,11 @@ public:
         this->asImp_().bindLocalViews();
         const auto eIdxGlobal = Dumux::gridDiscretization(this->asImp_().problem()).elementMapper().index(this->element());
 
-        this->localResidual().spatialWeight(1.0);
-        this->localResidual().temporalWeight(1.0);
+        const auto origResidual = addStageResidual_(res, stageParams, temporal, spatial);
 
-        const auto sWeight = stageParams.spatialWeight(stageParams.size()-1);
-        const auto tWeight = stageParams.temporalWeight(stageParams.size()-1);
-
-        const auto flux = this->evalLocalFluxAndSourceResidual(this->curElemVolVars());
-        const auto storage = this->localResidual().evalStorage(this->fvGeometry(), this->curElemVolVars());
-        ElementResidualVector origResidual(flux.size());
-        origResidual = 0.0;
-        for (const auto& scv : scvs(this->fvGeometry()))
-        {
-            spatial[scv.dofIndex()] += flux[scv.localDofIndex()];
-            temporal[scv.dofIndex()] += storage[scv.localDofIndex()];
-            if (!stageParams.skipSpatial(stageParams.size()-1))
-                origResidual[scv.localDofIndex()] += flux[scv.localDofIndex()]*sWeight;
-            if (!stageParams.skipTemporal(stageParams.size()-1))
-                origResidual[scv.localDofIndex()] += storage[scv.localDofIndex()]*tWeight;
-            res[scv.dofIndex()] += origResidual[scv.localDofIndex()];
-        }
-
-        this->localResidual().spatialWeight(sWeight, stageParams.skipSpatial(stageParams.size()-1));
-        this->localResidual().temporalWeight(tWeight, stageParams.skipTemporal(stageParams.size()-1));
+        const auto k = stageParams.size()-1;
+        this->localResidual().spatialWeight(stageParams.spatialWeight(k), stageParams.skipSpatial(k));
+        this->localResidual().temporalWeight(stageParams.temporalWeight(k), stageParams.skipTemporal(k));
 
         if (partialReassembler && partialReassembler->elementColor(eIdxGlobal) == EntityColor::green)
         {
@@ -135,38 +117,14 @@ public:
             // Treatment of ghost elements
             assert(this->elementIsGhost());
 
-            // handle dofs per codimension
-            const auto& gridDiscretization = Dumux::gridDiscretization(this->asImp_().problem());
-            Dune::Hybrid::forEach(std::make_integer_sequence<int, dim+1>{}, [&](auto d)
+            using BlockType = typename JacobianMatrix::block_type;
+            forEachGhostDof_([&](const auto dofIndex)
             {
-                constexpr int codim = dim - d;
-                const auto& localCoeffs = gridDiscretization.feCache().get(this->element().type()).localCoefficients();
-                for (int idx = 0; idx < localCoeffs.size(); ++idx)
-                {
-                    const auto& localKey = localCoeffs.localKey(idx);
-
-                    // skip if we are not handling this codim right now
-                    if (localKey.codim() != codim)
-                        continue;
-
-                    // do not change the non-ghost entities
-                    auto entity = this->element().template subEntity<codim>(localKey.subEntity());
-                    if (entity.partitionType() == Dune::InteriorEntity || entity.partitionType() == Dune::BorderEntity)
-                        continue;
-
-                    // Set identity rows for ALL DOFs of this ghost entity.
-                    // Entities with multiple DOFs (e.g. PQ3 edge interior DOFs with 2 per edge)
-                    // require iterating over all DOF indices via asMultiMapper(dofMapper()).indices(entity).
-                    using BlockType = typename JacobianMatrix::block_type;
-                    for (const auto dofIndex : asMultiMapper(gridDiscretization.dofMapper()).indices(entity))
-                    {
-                        BlockType &J = jac[dofIndex][dofIndex];
-                        for (int j = 0; j < BlockType::rows; ++j)
-                            J[j][j] = 1.0;
-                        res[dofIndex] = 0;
-                        constrainedDofs[dofIndex] = 1;
-                    }
-                }
+                BlockType &J = jac[dofIndex][dofIndex];
+                for (int j = 0; j < BlockType::rows; ++j)
+                    J[j][j] = 1.0;
+                res[dofIndex] = 0;
+                constrainedDofs[dofIndex] = 1;
             });
         }
 
@@ -250,6 +208,48 @@ public:
     }
 
     /*!
+     * \brief Assembles the residual of the current stage without the Jacobian
+     *        and accumulates the current stage's temporal and spatial operator evaluations
+     */
+    template <class ResidualVector, class StageParams>
+    void assembleResidual(ResidualVector& res, const StageParams& stageParams,
+                          ResidualVector& temporal, ResidualVector& spatial,
+                          ResidualVector& constrainedDofs)
+    {
+        this->asImp_().bindLocalViews();
+        addStageResidual_(res, stageParams, temporal, spatial);
+
+        if (this->elementIsGhost())
+            forEachGhostDof_([&](const auto dofIndex)
+            {
+                res[dofIndex] = 0;
+                constrainedDofs[dofIndex] = 1;
+            });
+
+        auto applyDirichlet = [&] (const auto& scvI,
+                                   const auto& dirichletValues,
+                                   const auto eqIdx,
+                                   const auto pvIdx)
+        {
+            res[scvI.dofIndex()][eqIdx] = this->curElemVolVars()[scvI].priVars()[pvIdx] - dirichletValues[pvIdx];
+            constrainedDofs[scvI.dofIndex()][eqIdx] = 1;
+
+            // if a periodic dof has Dirichlet values also apply the same Dirichlet values to the other dof
+            if (Dumux::gridDiscretization(this->asImp_().problem()).dofOnPeriodicBoundary(scvI.dofIndex()))
+            {
+                for (const auto periodicDof :
+                        Dumux::Deprecated::rangeOfPeriodicallyMappedDofs(Dumux::gridDiscretization(this->asImp_().problem()), scvI.dofIndex()))
+                {
+                    res[periodicDof][eqIdx] = this->curElemVolVars()[scvI].priVars()[pvIdx] - dirichletValues[pvIdx];
+                    constrainedDofs[periodicDof][eqIdx] = 1;
+                }
+            }
+        };
+
+        this->asImp_().enforceDirichletConstraints(applyDirichlet);
+    }
+
+    /*!
      * \brief Assemble the residual only
      */
     template<class ResidualVector>
@@ -320,6 +320,60 @@ public:
      */
     template<class... Args>
     void maybeEvalAdditionalDomainDerivatives(Args&&...) {}
+
+private:
+    //! Add this element's operator evaluations to the current stage's evaluations and its stage residual to res
+    template<class ResidualVector, class StageParams>
+    ElementResidualVector addStageResidual_(ResidualVector& res, const StageParams& stageParams,
+                                            ResidualVector& temporal, ResidualVector& spatial)
+    {
+        this->localResidual().spatialWeight(1.0);
+        this->localResidual().temporalWeight(1.0);
+
+        const auto k = stageParams.size()-1;
+        const auto flux = this->evalLocalFluxAndSourceResidual(this->curElemVolVars());
+        const auto storage = this->localResidual().evalStorage(this->fvGeometry(), this->curElemVolVars());
+        ElementResidualVector stageResidual(flux.size());
+        stageResidual = 0.0;
+        for (const auto& scv : scvs(this->fvGeometry()))
+        {
+            spatial[scv.dofIndex()] += flux[scv.localDofIndex()];
+            temporal[scv.dofIndex()] += storage[scv.localDofIndex()];
+            if (!stageParams.skipSpatial(k))
+                stageResidual[scv.localDofIndex()] += flux[scv.localDofIndex()]*stageParams.spatialWeight(k);
+            if (!stageParams.skipTemporal(k))
+                stageResidual[scv.localDofIndex()] += storage[scv.localDofIndex()]*stageParams.temporalWeight(k);
+            res[scv.dofIndex()] += stageResidual[scv.localDofIndex()];
+        }
+
+        return stageResidual;
+    }
+
+    //! Call f(dofIndex) for the dofs of this ghost element that are neither on interior nor on border entities
+    template<class F>
+    void forEachGhostDof_(F&& f)
+    {
+        const auto& gridDiscretization = Dumux::gridDiscretization(this->asImp_().problem());
+        Dune::Hybrid::forEach(std::make_integer_sequence<int, dim+1>{}, [&](auto d)
+        {
+            constexpr int codim = dim - d;
+            const auto& localCoeffs = gridDiscretization.feCache().get(this->element().type()).localCoefficients();
+            for (int idx = 0; idx < localCoeffs.size(); ++idx)
+            {
+                const auto& localKey = localCoeffs.localKey(idx);
+                if (localKey.codim() != codim)
+                    continue;
+
+                auto entity = this->element().template subEntity<codim>(localKey.subEntity());
+                if (entity.partitionType() == Dune::InteriorEntity || entity.partitionType() == Dune::BorderEntity)
+                    continue;
+
+                // entities can have several dofs, e.g. the edges of PQ3
+                for (const auto dofIndex : asMultiMapper(gridDiscretization.dofMapper()).indices(entity))
+                    f(dofIndex);
+            }
+        });
+    }
 };
 
 /*!

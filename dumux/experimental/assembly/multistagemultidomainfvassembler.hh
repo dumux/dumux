@@ -551,13 +551,6 @@ private:
                 couplingManager_->computeColorsForAssembly();
     }
 
-    template<std::size_t i, class SubRes>
-    void assembleResidual_(Dune::index_constant<i> domainId, SubRes& subRes,
-                           const SolutionVector& curSol)
-    {
-        DUNE_THROW(Dune::NotImplemented, "assembleResidual_");
-    }
-
     /*!
      * \brief A method assembling something per element
      * \note Handles exceptions for parallel runs

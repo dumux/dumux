@@ -175,28 +175,33 @@ public:
                 );
             });
 
-            // add the contributions of all previous stages
-            auto constantResidualComponent = (*residual_)[domainId];
-            constantResidualComponent = 0.0;
-            for (std::size_t k = 0; k < stageParams_->size()-1; ++k)
-            {
-                if (!stageParams_->skipTemporal(k))
-                    constantResidualComponent.axpy(stageParams_->temporalWeight(k), temporalOperatorEvaluations_[k][domainId]);
-                if (!stageParams_->skipSpatial(k))
-                    constantResidualComponent.axpy(stageParams_->spatialWeight(k), spatialOperatorEvaluations_[k][domainId]);
-            }
-
-            for (std::size_t i = 0; i < constantResidualComponent.size(); ++i)
-                for (std::size_t ii = 0; ii < constantResidualComponent[i].size(); ++ii)
-                    (*residual_)[domainId][i][ii] += constrainedDofs_[domainId][i][ii] > 0.5 ? 0.0 : constantResidualComponent[i][ii];
-
+            addPreviousStages_(domainId);
             enforceProblemConstraints_(domainId, (*jacobian_)[domainId], (*residual_)[domainId], curSol[domainId]);
         });
     }
 
-    //! Assembling the residual without the Jacobian is not supported
-    void assembleResidual(const SolutionVector&)
-    { DUNE_THROW(Dune::NotImplemented, "assembleResidual without Jacobian for multi-stage multi-domain assembly"); }
+    /*!
+     * \brief Assembles the residual of the current stage without the Jacobian
+     */
+    void assembleResidual(const SolutionVector& curSol)
+    {
+        resetResidual_();
+
+        if (stageParams_->size() != spatialOperatorEvaluations_.size())
+            DUNE_THROW(Dune::InvalidStateException, "Wrong number of stage residuals. Call prepareStage first.");
+
+        assembleOperatorEvaluations_(curSol);
+
+        const auto k = stageParams_->size() - 1;
+        using namespace Dune::Hybrid;
+        forEach(std::make_index_sequence<JacobianMatrix::N()>(), [&](const auto domainId)
+        {
+            (*residual_)[domainId].axpy(stageParams_->temporalWeight(k), temporalOperatorEvaluations_.back()[domainId]);
+            (*residual_)[domainId].axpy(stageParams_->spatialWeight(k), spatialOperatorEvaluations_.back()[domainId]);
+            addPreviousStages_(domainId);
+            enforceProblemConstraints_(domainId, (*residual_)[domainId], curSol[domainId]);
+        });
+    }
 
     //! Set up the Jacobian and residual storage
     void setLinearSystem()
@@ -493,33 +498,31 @@ private:
             DUNE_THROW(NumericalProblem, "A process did not succeed in linearizing the system");
     }
 
-    //! Enforce the Dirichlet constraints of problem.constraints() in the Jacobian row and residual of domain i
-    template<std::size_t i, class JacRow, class Res, class Sol>
-    void enforceProblemConstraints_(Dune::index_constant<i> domainI, JacRow& jacRow, Res& res, const Sol& curSol) const
+    //! Add the weighted operator evaluations of the previous stages to the residual of domain i
+    template<std::size_t id>
+    void addPreviousStages_(Dune::index_constant<id> domainId)
+    {
+        auto constantResidualComponent = (*residual_)[domainId];
+        constantResidualComponent = 0.0;
+        for (std::size_t k = 0; k < stageParams_->size()-1; ++k)
+        {
+            if (!stageParams_->skipTemporal(k))
+                constantResidualComponent.axpy(stageParams_->temporalWeight(k), temporalOperatorEvaluations_[k][domainId]);
+            if (!stageParams_->skipSpatial(k))
+                constantResidualComponent.axpy(stageParams_->spatialWeight(k), spatialOperatorEvaluations_[k][domainId]);
+        }
+
+        for (std::size_t i = 0; i < constantResidualComponent.size(); ++i)
+            for (std::size_t ii = 0; ii < constantResidualComponent[i].size(); ++ii)
+                (*residual_)[domainId][i][ii] += constrainedDofs_[domainId][i][ii] > 0.5 ? 0.0 : constantResidualComponent[i][ii];
+    }
+
+    //! Call applyConstraint(dofIdx, values, eqIdx, pvIdx) for each Dirichlet constraint of problem.constraints() of domain i
+    template<std::size_t i, class ApplyConstraint>
+    void forEachProblemConstraint_(Dune::index_constant<i> domainI, ApplyConstraint&& applyConstraint) const
     {
         if constexpr (Dumux::Detail::hasSubProblemGlobalConstraints<Problem<domainI>>())
         {
-            auto& jac = jacRow[domainI];
-
-            auto applyDirichletConstraint = [&](const auto& dofIdx, const auto& values,
-                                                const auto eqIdx, const auto pvIdx)
-            {
-                res[dofIdx][eqIdx] = curSol[dofIdx][pvIdx] - values[pvIdx];
-
-                auto& row = jac[dofIdx];
-                for (auto col = row.begin(); col != row.end(); ++col)
-                    row[col.index()][eqIdx] = 0.0;
-                jac[dofIdx][dofIdx][eqIdx][pvIdx] = 1.0;
-
-                using namespace Dune::Hybrid;
-                forEach(makeIncompleteIntegerSequence<JacobianMatrix::N(), domainI>(), [&](const auto couplingId)
-                {
-                    auto& rowCoupling = jacRow[couplingId][dofIdx];
-                    for (auto c = rowCoupling.begin(); c != rowCoupling.end(); ++c)
-                        rowCoupling[c.index()][eqIdx] = 0.0;
-                });
-            };
-
             for (const auto& constraintData : this->problem(domainI).constraints())
             {
                 const auto& info = constraintData.constraintInfo();
@@ -527,9 +530,41 @@ private:
                 const auto dofIdx = constraintData.dofIndex();
                 for (int eqIdx = 0; eqIdx < info.size(); ++eqIdx)
                     if (info.isConstraintEquation(eqIdx))
-                        applyDirichletConstraint(dofIdx, values, eqIdx, info.eqToPriVarIndex(eqIdx));
+                        applyConstraint(dofIdx, values, eqIdx, info.eqToPriVarIndex(eqIdx));
             }
         }
+    }
+
+    //! Enforce the Dirichlet constraints of problem.constraints() in the Jacobian row and residual of domain i
+    template<std::size_t i, class JacRow, class Res, class Sol>
+    void enforceProblemConstraints_(Dune::index_constant<i> domainI, JacRow& jacRow, Res& res, const Sol& curSol) const
+    {
+        auto& jac = jacRow[domainI];
+        forEachProblemConstraint_(domainI, [&](const auto& dofIdx, const auto& values, const auto eqIdx, const auto pvIdx)
+        {
+            res[dofIdx][eqIdx] = curSol[dofIdx][pvIdx] - values[pvIdx];
+
+            auto& row = jac[dofIdx];
+            for (auto col = row.begin(); col != row.end(); ++col)
+                row[col.index()][eqIdx] = 0.0;
+            jac[dofIdx][dofIdx][eqIdx][pvIdx] = 1.0;
+
+            using namespace Dune::Hybrid;
+            forEach(makeIncompleteIntegerSequence<JacobianMatrix::N(), domainI>(), [&](const auto couplingId)
+            {
+                auto& rowCoupling = jacRow[couplingId][dofIdx];
+                for (auto c = rowCoupling.begin(); c != rowCoupling.end(); ++c)
+                    rowCoupling[c.index()][eqIdx] = 0.0;
+            });
+        });
+    }
+
+    //! Enforce the Dirichlet constraints of problem.constraints() in the residual of domain i
+    template<std::size_t i, class Res, class Sol>
+    void enforceProblemConstraints_(Dune::index_constant<i> domainI, Res& res, const Sol& curSol) const
+    {
+        forEachProblemConstraint_(domainI, [&](const auto& dofIdx, const auto& values, const auto eqIdx, const auto pvIdx)
+        { res[dofIdx][eqIdx] = curSol[dofIdx][pvIdx] - values[pvIdx]; });
     }
 
     template<std::size_t i, std::size_t j, typename std::enable_if_t<(i==j), int> = 0>
