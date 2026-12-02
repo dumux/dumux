@@ -31,7 +31,9 @@ MySimpleGenerator = type("MySimpleGenerator", (object,), myAttributes)
 
 
 @cppWrapperCreator
-def _createFVAssembler(*, problem, gridVariables, model, diffMethod="numeric", isImplicit=True):
+def _createFVAssembler(
+    *, problem, gridVariables, model, diffMethod="numeric", isImplicit=True, multithreading=False
+):
     """
     Create an FVAssembler object
 
@@ -41,6 +43,8 @@ def _createFVAssembler(*, problem, gridVariables, model, diffMethod="numeric", i
         model: A DuMux model configuration instance
         diffMethod (str): The method to compute derivatives of the residual (numeric or analytic)
         isImplicit (bool): If the time discretization method is implicit or explicit
+        multithreading (bool): Keep the configured backend instead of forcing Serial. Only for a
+            problem that enters no Python code during assembly; the default cannot.
 
     Returns:
         An assembler object (Python-bindings of the corresponding C++ type)
@@ -51,38 +55,82 @@ def _createFVAssembler(*, problem, gridVariables, model, diffMethod="numeric", i
         )
     """
 
-    if diffMethod == "numeric":
-        cppDiffMethod = "Dumux::DiffMethod::numeric"
-    elif diffMethod == "analytic":
-        cppDiffMethod = "Dumux::DiffMethod::analytic"
-    else:
-        raise ValueError(f"Unknown diffMethod {diffMethod}")
-
-    assemblerType = f"Dumux::FVAssembler<{model.cppType}, {cppDiffMethod}, {int(isImplicit)}>"
-    includes = (
-        problem._includes + problem.gridGeometry()._includes + ["dumux/assembly/fvassembler.hh"]
+    assemblerType = (
+        f"Dumux::FVAssembler<{model.cppType}, {_cppDiffMethod(diffMethod)}, {int(isImplicit)}>"
     )
-    includes += ["dumux/python/assembly/fvassembler.hh"]
+    return _loadAssembler(
+        assemblerType,
+        ["dumux/assembly/fvassembler.hh", "dumux/python/assembly/fvassembler.hh"],
+        problem=problem,
+        gridVariables=gridVariables,
+        model=model,
+        multithreading=multithreading,
+    )
 
-    moduleName = "fvassembler_" + hashIt(assemblerType)
+
+@cppWrapperClassAlias(creator=_createFVAssembler)
+class FVAssembler:
+    """Class alias used to instantiate an FVAssembler"""
+
+
+@cppWrapperCreator
+def _createAssembler(
+    *, problem, gridVariables, model, diffMethod="numeric", isImplicit=True, multithreading=False
+):
+    """
+    Create the assembler the model's type tag needs
+
+    A model on finite-volume grid variables gets an FVAssembler, a model on the general grid
+    variables the general assembler, which is the only one that can assemble it. The arguments are
+    those of FVAssembler.
+    """
+
+    diff = _cppDiffMethod(diffMethod)
+    assemblerType = f"Dumux::Python::AssemblerFor<{model.cppType}, {diff}, {int(isImplicit)}>"
+    return _loadAssembler(
+        assemblerType,
+        ["dumux/python/assembly/assembler.hh"],
+        problem=problem,
+        gridVariables=gridVariables,
+        model=model,
+        multithreading=multithreading,
+    )
+
+
+@cppWrapperClassAlias(creator=_createAssembler)
+class Assembler:
+    """Class alias used to instantiate the assembler a model needs"""
+
+
+def _cppDiffMethod(diffMethod):
+    if diffMethod == "numeric":
+        return "Dumux::DiffMethod::numeric"
+    if diffMethod == "analytic":
+        return "Dumux::DiffMethod::analytic"
+    raise ValueError(f"Unknown diffMethod {diffMethod}")
+
+
+def _loadAssembler(assemblerType, headers, *, problem, gridVariables, model, multithreading):
+    includes = problem._includes + problem.gridGeometry()._includes + headers
+
+    moduleName = "fvassembler_" + hashIt(assemblerType + str(multithreading))
     # remark: use SimpleGenerator again starting with dune 2.9
-    generator = MySimpleGenerator("FVAssembler", "Dumux::Python")
+    generator = (SimpleGenerator if multithreading else MySimpleGenerator)(
+        "FVAssembler", "Dumux::Python"
+    )
     module = generator.load(
         includes,
         assemblerType,
         moduleName,
         holder="std::shared_ptr",
+        # setPreviousSolution keeps its argument alive as an attribute of the assembler
+        dynamicAttr=True,
         preamble=model.cppHeader,
-        # make sure the assembler is compiled with the Serial backend
-        # as currently the assembly in combination with Python is not thread-safe
+        # by default the assembler is compiled with the Serial backend, as a problem that calls
+        # into Python during assembly is not thread-safe
         # the following is nicer but only works with dune > 2.8
         # extraCMake=[
         #     "target_compile_definitions(TARGET PUBLIC DUMUX_MULTITHREADING_BACKEND=Serial)"
         # ],
     )
     return module.FVAssembler(problem, problem.gridGeometry(), gridVariables)
-
-
-@cppWrapperClassAlias(creator=_createFVAssembler)
-class FVAssembler:
-    """Class alias used to instantiate an FVAssembler"""
