@@ -82,6 +82,15 @@ inline std::pair<std::size_t, std::size_t>
 parallelForBlock(const std::size_t count, const std::size_t block, const std::size_t numBlocks)
 { return {count*block/numBlocks, count*(block + 1)/numBlocks}; }
 
+#if DUMUX_HAVE_CPP_PARALLEL_ALGORITHMS
+// std::thread::hardware_concurrency may query the operating system on every call
+inline std::size_t hardwareConcurrency()
+{
+    static const std::size_t numThreads = std::thread::hardware_concurrency();
+    return numThreads;
+}
+#endif
+
 
 // Serial backend implementation
 template<class FunctorType>
@@ -114,7 +123,7 @@ public:
     void execute() const
     {
         ParallelForExceptions exceptions;
-        const std::size_t numBlocks = parallelForNumBlocks(count_, std::thread::hardware_concurrency());
+        const std::size_t numBlocks = parallelForNumBlocks(count_, hardwareConcurrency());
         const Dune::IntegralRange<std::size_t> blocks(numBlocks);
         std::for_each(std::execution::par_unseq, blocks.begin(), blocks.end(), [&](const std::size_t block)
         {
