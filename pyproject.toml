@@ -1,6 +1,62 @@
 [build-system]
-requires = ['setuptools', 'wheel', 'scikit-build', 'cmake', 'ninja', 'requests', 'dune-common<=2.8.0.dev20201218', 'dune-grid<=2.8.0.dev20201218', 'dune-localfunctions<=2.8.0.dev20201218', 'dune-istl<=2.8.0.dev20201218']
-build-backend = 'setuptools.build_meta'
+requires = [
+  "scikit-build-core>=1.0",
+  "dune-common>=2.11",
+  "dune-geometry>=2.11",
+  "dune-grid>=2.11",
+  "dune-localfunctions>=2.11",
+  "dune-istl>=2.11",
+  "mpi4py",
+]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "dumux"
+dynamic = ["version"]
+description = "DuMux is a module for the simulation of coupled flow, transport and deformation processes"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE.md", "LICENSES/*"]
+requires-python = ">=3.9"
+authors = [{ name = "The DuMux Team", email = "dumux@listserv.uni-stuttgart.de" }]
+dependencies = [
+  "dune-common>=2.11",
+  "dune-geometry>=2.11",
+  "dune-grid>=2.11",
+  "dune-localfunctions>=2.11",
+  "dune-istl>=2.11",
+  "cmake>=3.22",
+  "mpi4py",
+  "numpy",
+]
+
+[project.optional-dependencies]
+foamgrid = ["dune-foamgrid>=2.11"]
+
+[project.urls]
+Homepage = "https://dumux.org"
+Source = "https://git.iws.uni-stuttgart.de/dumux-repositories/dumux"
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+cmake.build-type = "Release"
+wheel.install-dir = "${SKBUILD_DATA_DIR}"
+wheel.packages = ["python/dumux"]
+# DUNE's CMake also installs the metadata file under python/, the layout of classic scikit-build
+wheel.exclude = ["**/CMakeLists.txt", "**/*.cc", "/python/"]
+sdist.exclude = ["test/", "examples/", "doc/", "docker/", ".gitlab/", ".gitlab-ci/", "patches/"]
+
+[tool.scikit-build.metadata.version]
+provider = "scikit_build_core.metadata.regex"
+input = "dune.module"
+regex = '(?m)^Version:\s*(?P<major>\d+)\.(?P<minor>\d+)(?P<pre>(?:-dev)?)\s*$'
+result = "{major}.{minor}.0{pre}"
+
+[tool.scikit-build.cmake.define]
+BUILD_SHARED_LIBS = "ON"
+DUNE_ENABLE_PYTHONBINDINGS = "ON"
+CMAKE_DISABLE_FIND_PACKAGE_LATEX = "TRUE"
+CMAKE_DISABLE_FIND_PACKAGE_Doxygen = "TRUE"
 
 [tool.black]
 line-length = 100

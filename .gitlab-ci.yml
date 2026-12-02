@@ -10,6 +10,9 @@
 stages:
   - check-status
   - trigger dumux pipelines
+  - pypi build
+  - pypi test
+  - pypi upload
 
 variables:
   UBUNTU_VERSION: "24.04"
@@ -28,6 +31,7 @@ workflow:
     - if: $CI_PIPELINE_SOURCE == "pipeline"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: '$CI_COMMIT_BRANCH =~ /^(master|releases\/)/'
+    - if: '$CI_COMMIT_TAG =~ /^python-/'
 
 # for commits happening on master, we check if there was a successful
 # pipeline on a related merge request already. If yes, we simply return
@@ -92,6 +96,9 @@ check-pipeline-status:
     MR_TARGET_BRANCH_NAME: $CI_MERGE_REQUEST_TARGET_BRANCH_NAME
     REFERENCE_SHA: $CI_REFERENCE_SHA
   rules:
+  # a PyPI snapshot pipeline tests only the installed Python package
+  - if: $DUMUX_PYPI_SNAPSHOT == "true"
+    when: never
   - if: $CI_PIPELINE_SOURCE == "schedule"
     when: always
     variables:
@@ -105,6 +112,8 @@ check-pipeline-status:
 .non-mr-trigger:
   extends: .base-trigger
   rules:
+    - if: $DUMUX_PYPI_SNAPSHOT == "true"
+      when: never
     - if: $CI_PIPELINE_SOURCE == "schedule"
       variables:
         DUMUX_ENABLE_DUNE_BOUNDS_CHECK: "ON"
@@ -155,6 +164,8 @@ full-dune-master-clang:
 # trigger lecture test
 trigger lecture:
   rules:
+  - if: $DUMUX_PYPI_SNAPSHOT == "true"
+    when: never
   - if: $CI_PIPELINE_SOURCE == "schedule"
   - if: $CI_PIPELINE_SOURCE == "pipeline"
   - if: $CI_PIPELINE_SOURCE == "merge_request_event"
@@ -175,6 +186,8 @@ trigger lecture:
 # trigger dumux-testing test (additional tests)
 trigger testing:
   rules:
+  - if: $DUMUX_PYPI_SNAPSHOT == "true"
+    when: never
   - if: $CI_PIPELINE_SOURCE == "schedule"
   - if: $CI_PIPELINE_SOURCE == "pipeline"
   - if: $CI_PIPELINE_SOURCE == "merge_request_event"
@@ -197,6 +210,7 @@ trigger testing:
 ################################################
 include:
   - template: Security/Secret-Detection.gitlab-ci.yml
+  - local: .gitlab-ci/pypi.yml
 
 secret_detection:
   stage: check-status

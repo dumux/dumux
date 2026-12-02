@@ -24,6 +24,33 @@ configured **automatically** with `dunecontrol` if Python is found on your syste
 and DuMux and upstream modules are built using the default options in `cmake.opts`.
 Nothing special needs to be done if you follow the installation instructions.
 
+### Installation from PyPI
+
+DuMu<sup>x</sup> and the Dune core modules it depends on are also available on PyPI
+as source packages, which `pip` compiles during the installation.
+This needs a C++ compiler, `make` and an MPI library with its development files
+(e.g. OpenMPI), which the Python bindings use through `mpi4py`.
+Install into a virtual environment:
+
+```
+python3 -m venv venv
+source venv/bin/activate
+python3 -m pip install --pre dumux
+```
+
+The extra `foamgrid` also installs `dune-foamgrid`, e.g. for network grids:
+
+```
+python3 -m pip install --pre "dumux[foamgrid]"
+```
+
+Keep the virtual environment activated when using the bindings:
+the just-in-time compilation finds the installed C++ modules through
+the `bin` directory of the environment on `PATH`.
+After installing another Dune module into an environment in which
+bindings were already compiled, run `python3 -m dune configure`
+so that the just-in-time compilation uses it.
+
 ### Running a test
 
 After configuring and installing DuMu<sup>x</sup> with `dunecontrol`
