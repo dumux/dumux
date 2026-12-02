@@ -182,8 +182,7 @@ public:
         if constexpr (dim == 2 && isRotationalExtrusion<Extrusion>)
         {
             // the radius with respect to the rotation axis
-            const auto& gridDiscretization = Dumux::gridDiscretization(elemDisc);
-            const auto r = scv.center()[Extrusion::radialAxis] - gridDiscretization.bBoxMin()[Extrusion::radialAxis];
+            const auto r = scv.center()[Extrusion::radialAxis];
 
             // The velocity term is new with respect to Cartesian coordinates and handled below as a source term
             // It only enters the balance of the momentum balance in radial direction
