@@ -81,11 +81,25 @@ $\psi = \frac{\mu}{2}(\operatorname{tr}\mathbf{C} - 3 - 2\ln J) + \frac{\lambda}
 $\mathbf{P} = \mu(\mathbf{F} - \mathbf{F}^{-\top}) + \lambda \ln J \, \mathbf{F}^{-\top}$, whose small-strain limit is
 this linear elastic law. All cases are quasi-static without body force ($\mathbf{f} = 0$).
 
+### Mixed displacement-pressure model
+
+The @ref HyperelasticVolIso "hyperelastic model with volumetric-isochoric split" writes the stress as
+$\mathbf{P}_\text{iso}(\mathbf{F}) + p_s J \mathbf{F}^{-\top}$ and solves for the pressure $p_s$ in a second subdomain
+with the constraint $p_s = p_s^\text{eq}(J)$. With the rotational extrusion, $J = \det \mathbf{F}$ of the $3 \times 3$
+deformation gradient contains the hoop stretch, and $\mathbf{F}^{-\top}$ has the entry $1/F_{\Theta\Theta}$, so the
+volumetric stress also contributes to the hoop stress. The tests use the energy of the incompressible block in
+`test/solidmechanics/hyperelastic_voliso`,
+$\psi = \frac{\mu}{2}(\operatorname{tr}\mathbf{C} - 3 - 2\ln J) + \frac{\lambda}{2}(J - 1)^2$, with
+$\mathbf{P}_\text{iso} = \mu(\mathbf{F} - \mathbf{F}^{-\top})$ and $p_s^\text{eq}(J) = \lambda (J - 1)$, whose
+small-strain limit is the linear elastic law above with $p_s = \lambda \operatorname{tr}(\boldsymbol{\varepsilon})$.
+
 ## Cases
 
-There is one test per model (`hyperelastic`, `elastic`), case and discretization,
-`test_<model>_rotationalextrusion_<case>_<scheme>`, each case in its own folder. The material is $E = 10^6$ Pa,
-$\nu = 0.3$ in all cases.
+There is one test per model (`hyperelastic`, `elastic` and, for the patch and the annulus, `hyperelastic_voliso`), case
+and discretization, `test_<model>_rotationalextrusion_<case>_<scheme>`, each case in its own folder. The mixed model
+uses the Taylor-Hood pairs of a PQ2 hybrid displacement with a Box pressure (`pq2`) and of a PQ2FE displacement with a
+PQ1FE pressure (`pq2fe`). The material is $E = 10^6$ Pa, $\nu = 0.3$ in all cases except the mixed model in the
+annulus.
 
 ### Patch (`patch/`)
 
@@ -108,7 +122,10 @@ round-off, in both regimes (the hyperelastic model at the finite strains above).
 
 **Check.** The largest nodal error relative to $\max(|\varepsilon_R|, |\varepsilon_Z|)$ is below $10^{-9}$. The
 Neo-Hookean law itself is already tested elsewhere: by the hyperelastic tests in `test/solidmechanics/hyperelastic` and
-by the annulus and plate cases, whose hyperelastic runs reproduce the linear elastic references.
+by the annulus and plate cases, whose hyperelastic runs reproduce the linear elastic references. For the mixed model,
+the exact pressure is $p_s = \lambda (J - 1)$ with $J = (1 + \varepsilon_R)^2 (1 + \varepsilon_Z)$, which contains the
+hoop stretch, and the largest nodal pressure error relative to it is below $10^{-9}$ as well. The displacement alone
+does not check $J$: with Dirichlet conditions on all faces but the axis, every constant pressure is in equilibrium.
 
 **Results.** All models and schemes reproduce the state up to round-off (largest nodal error relative to the strain):
 
@@ -116,6 +133,8 @@ by the annulus and plate cases, whose hyperelastic runs reproduce the linear ela
 | --- | --- | --- | --- |
 | Neo-Hookean | $2.3 \cdot 10^{-15}$ | $2.5 \cdot 10^{-15}$ | $1.4 \cdot 10^{-15}$ |
 | linear elastic | $4.4 \cdot 10^{-17}$ | $1.1 \cdot 10^{-16}$ | $1.1 \cdot 10^{-16}$ |
+
+The mixed model reproduces the displacement and the pressure up to round-off with both pairs.
 
 ### Annulus (`annulus/`)
 
@@ -153,6 +172,15 @@ vertex degree of freedom is the balance of its control volume, i.e. it is tested
 which limits the $L^2$ error to second order. The same holds without rotational extrusion, e.g. in
 `test/solidmechanics/hyperelastic/dynamic_manufactured_solution` (rate 2 for PQ2 hybrid, 3 for PQ2FE). The quadratic
 displacement pays off where bilinear elements lock, as in the plate below.
+
+**Mixed model.** The mixed model runs the annulus nearly incompressible, $\nu = 0.49$, with $p/E = 10^{-7}$, which keeps
+$J - 1$ well above the round-off of $\det \mathbf{F}$. Its small-strain pressure is
+$p_s = \lambda \operatorname{tr}(\boldsymbol{\varepsilon}) = 2 \lambda A$ with the coefficient
+$A = \frac{(1 + \nu)(1 - 2\nu) p R_i^2}{E (R_o^2 - R_i^2)}$ of $u_R = A R + B/R$. Without the hoop strain, the trace
+would be $A - B/R^2$ instead of $2A$, and $\lambda$ amplifies the difference. The displacement has to converge with a
+mean rate of at least 1.8 (`pq2`) or 2.8 (`pq2fe`), the pressure with at least 1.8 for both pairs. The displacement
+converges with order 2 (`pq2`) and 3 (`pq2fe`) as for the single-field models, the pressure with order 2 (`pq2`) and
+3 or higher (`pq2fe`).
 
 ![annulus results](results/annulus_results.svg)
 
