@@ -176,10 +176,17 @@ set(DUMUX_CONVERGENCETEST ${CMAKE_SOURCE_DIR}/bin/testing/dumux_convergencetest.
 
 add_subdirectory(bin)
 add_subdirectory(cmake/modules)
-add_subdirectory(doc)
+# the source distribution for PyPI leaves out the documentation, tests and examples
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/doc)
+  add_subdirectory(doc)
+endif()
 add_subdirectory(dumux)
-add_subdirectory(test EXCLUDE_FROM_ALL)
-add_subdirectory(examples EXCLUDE_FROM_ALL)
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/test)
+  add_subdirectory(test EXCLUDE_FROM_ALL)
+endif()
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/examples)
+  add_subdirectory(examples EXCLUDE_FROM_ALL)
+endif()
 
 # only add bindings folder if Python bindings are enabled
 if(DUMUX_ENABLE_PYTHONBINDINGS)
