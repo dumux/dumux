@@ -38,9 +38,18 @@ source venv/bin/activate
 python3 -m pip install --pre dumux
 ```
 
+The extra `foamgrid` also installs `dune-foamgrid`, e.g. for network grids:
+
+```
+python3 -m pip install --pre "dumux[foamgrid]"
+```
+
 Keep the virtual environment activated when using the bindings:
 the just-in-time compilation finds the installed C++ modules through
 the `bin` directory of the environment on `PATH`.
+After installing another Dune module into an environment in which
+bindings were already compiled, run `python3 -m dune configure`
+so that the just-in-time compilation uses it.
 
 ### Running a test
 
