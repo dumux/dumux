@@ -164,6 +164,11 @@ def propertiesHeaderPath():
         (p for p in dumux.__path__ if os.path.exists(os.path.join(p, "data/dumux.cmake"))),
         dumux.__path__[0],
     )
+    # an installed package ships the header with its metadata
+    installedHeader = os.path.join(path, "data", "properties.hh")
+    if os.path.exists(installedHeader):
+        return installedHeader
+
     metaDataFile = os.path.join(path, "data/dumux.cmake")
     if os.path.exists(metaDataFile):
         data = {}
