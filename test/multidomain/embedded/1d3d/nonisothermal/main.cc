@@ -11,6 +11,7 @@
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <limits>
 #include <string>
 #include <utility>
 #include <vector>
@@ -32,6 +33,8 @@
 #include <dumux/multidomain/newtonsolver.hh>
 
 #include <dumux/linear/seqsolverbackend.hh>
+
+#include <test/testing/convergencetest.hh>
 
 #include "analyticalsolution.hh"
 #include "properties.hh"
@@ -124,13 +127,11 @@ int main(int argc, char** argv)
     const auto tEnd = getParam<Scalar>("TimeLoop.TEnd");
     const auto episodeLength = getParam<Scalar>("TimeLoop.EpisodeLength");
     const auto maxDt = getParam<Scalar>("TimeLoop.MaxTimeStepSize", episodeLength);
-    // a smaller maximum time step size until the time EarlyPeriod, which resolves the flushing of
-    // the initial pipe content and the fast early cooling of the rock around the wellbore
-    const auto earlyPeriod = getParam<Scalar>("TimeLoop.EarlyPeriod", 0.0);
-    const auto maxDtEarly = getParam<Scalar>("TimeLoop.MaxTimeStepSizeEarly", maxDt);
-    const auto maxTimeStepSize = [&](const Scalar time)
-    { return time < earlyPeriod ? maxDtEarly : maxDt; };
     auto dt = getParam<Scalar>("TimeLoop.DtInitial");
+    // the time step size is limited such that the temperature in the pipe changes by at most this
+    // value per time step, which resolves the flushing of the initial pipe content and the fast
+    // early cooling of the rock with small time steps and lets them grow afterwards
+    const auto maxTemperatureChange = getParam<Scalar>("TimeLoop.MaxTemperatureChange");
 
     // initialize the vtk output module
     using BulkSolutionVector = std::decay_t<decltype(sol[bulkIdx])>;
@@ -152,7 +153,7 @@ int main(int argc, char** argv)
 
     // instantiate time loop
     auto timeLoop = std::make_shared<CheckPointTimeLoop<Scalar>>(0.0, dt, tEnd);
-    timeLoop->setMaxTimeStepSize(maxTimeStepSize(0.0));
+    timeLoop->setMaxTimeStepSize(maxDt);
 
     // the assembler with time loop for instationary problem
     using Assembler = MultiDomainFVAssembler<Traits, CouplingManager, DiffMethod::numeric>;
@@ -224,6 +225,12 @@ int main(int argc, char** argv)
         // solve the non-linear system with time step control
         nonLinearSolver.solve(sol, *timeLoop);
 
+        // the largest temperature change in the pipe during this time step
+        Scalar temperatureChange = 0.0;
+        for (std::size_t i = 0; i < sol[lowDimIdx].size(); ++i)
+            temperatureChange = std::max(temperatureChange, std::abs(sol[lowDimIdx][i][LowDimIndices::temperatureIdx]
+                                                                     - oldSol[lowDimIdx][i][LowDimIndices::temperatureIdx]));
+
         // make the new solution the old solution
         oldSol = sol;
         bulkGridVariables->advanceTimeStep();
@@ -264,9 +271,11 @@ int main(int argc, char** argv)
         // report statistics of this time step
         timeLoop->reportTimeStep();
 
-        // set new dt as suggested by newton controller
-        timeLoop->setMaxTimeStepSize(maxTimeStepSize(timeLoop->time()));
-        timeLoop->setTimeStepSize(nonLinearSolver.suggestTimeStepSize(timeLoop->timeStepSize()));
+        // set new dt as suggested by newton controller, limited by the temperature change
+        const Scalar dtTemperatureChange = temperatureChange > 0.0
+            ? timeLoop->previousTimeStepSize()*maxTemperatureChange/temperatureChange
+            : std::numeric_limits<Scalar>::max();
+        timeLoop->setTimeStepSize(std::min(nonLinearSolver.suggestTimeStepSize(timeLoop->timeStepSize()), dtTemperatureChange));
 
     } while (!timeLoop->finished());
 
@@ -301,6 +310,13 @@ int main(int argc, char** argv)
               << "  outlet temperature, all outputs:        " << maxOutletError << "\n"
               << "  outlet temperature, outputs from 1 d on: " << maxOutletErrorAfterOneDay << "\n"
               << "  temperature along the well at the end:  " << maxProfileError << "\n";
+
+    // for the convergence test driver, the mesh size is the length of the pipe elements, which is
+    // halved with every refinement as the rock cells are
+    Test::writeConvergenceTestErrors(outputName, Test::maxElementDiameter(lowDimGridView), {
+        {"Linf(T_outlet)", maxOutletError}, {"Linf(T_outlet_from_1d)", maxOutletErrorAfterOneDay},
+        {"Linf(T_profile)", maxProfileError}
+    });
 
     ////////////////////////////////////////////////////////////
     // finalize, print dumux message to say goodbye

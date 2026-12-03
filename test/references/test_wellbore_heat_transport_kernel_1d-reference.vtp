@@ -7,10 +7,10 @@
           100000 100000
         </DataArray>
         <DataArray type="Float32" Name="T" NumberOfComponents="1" format="ascii">
-          293.144 297.87
+          293.144 297.852
         </DataArray>
         <DataArray type="Float32" Name="energy sources" NumberOfComponents="1" format="ascii">
-          1975.3 1975.3
+          1967.91 1967.91
         </DataArray>
       </PointData>
       <CellData Scalars="outer radius" Vectors="velocity_liq (m/s)">

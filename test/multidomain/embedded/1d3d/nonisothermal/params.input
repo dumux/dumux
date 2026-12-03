@@ -2,26 +2,26 @@
 DtInitial = 1         # [s]
 EpisodeLength = 1200  # [s] = 20 minutes
 TEnd = 432000         # [s] = 5 days
-EarlyPeriod = 21600   # [s] = 6 hours, MaxTimeStepSizeEarly applies until this time
-MaxTimeStepSizeEarly = 120 # [s]
+MaxTimeStepSize = 300 # [s]
+MaxTemperatureChange = 0.02 # [K], largest temperature change in the pipe per time step
 
 [Well.Grid]
 File = ./grids/pipe.dgf
 
 [Rock.Grid] # for surface coupling
-Positions0 = -5 0 5
-Positions1 = -5 0 5
+Positions0 = -5 -0.14 0.14 5 # a cell face at the borehole wall
+Positions1 = -5 -0.14 0.14 5
 Positions2 = -30 0
-Cells0 = 34 34
-Cells1 = 34 34
+Cells0 = 28 16 28
+Cells1 = 28 16 28
 Cells2 = 1
-Grading0 = -1.2 1.2
-Grading1 = -1.2 1.2
+Grading0 = -1.14 1 1.14
+Grading1 = -1.14 1 1.14
 
 [Rock.Grid] # for kernel coupling
 LowerLeft = -5 -5 -30
 UpperRight = 5 5 0
-Cells = 68 68 1
+Cells = 72 72 1
 
 [Well.Problem]
 Name = 1d
@@ -37,7 +37,6 @@ EnableGravity = false
 
 [Vtk]
 OutputName = test_wellbore_heat_transport
-Precision = Float64
 AddVelocity = true
 AddProcessRank = false
 EnableBulkOutput = true # write the 3D bulk (rock) solution

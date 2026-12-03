@@ -16,16 +16,16 @@
  *
  * The rock temperature is eliminated in the Laplace domain, where the fluid temperature reads
  *
- *   T_f(l, s) = T_s0/s + dT/(s + v kappa) + dT (1/s - 1/(s + v kappa)) exp(-kappa l) exp(-s l/v),
- *   kappa(s)  = 1/(q rho_f c_p_f (R_U + R_s(s))),   R_U = 1/(2 pi r_o U_o),
+ *   T_f(l, σ) = T_s0/σ + ΔT/(σ + v kappa) + ΔT (1/σ - 1/(σ + v kappa)) exp(-kappa l) exp(-σ l/v),
+ *   kappa(σ)  = 1/(q rho_f c_p_f (R_U + R_s(σ))),   R_U = 1/(2 pi r_o U_o),
  *
- * with dT = T_in - T_s0 and the distance l from the inlet. The transient thermal resistance of
- * the rock R_s(s) with rho = r_o sqrt(s/alpha_s) depends on the borehole interior r < r_o:
+ * with ΔT = T_in - T_s0 and the distance l from the inlet. The transient thermal resistance of
+ * the rock R_s(σ) with rho = r_o sqrt(σ/alpha_s) depends on the borehole interior r < r_o:
  *
  *   benchmark: K0(rho)/(2 pi lambda_s rho K1(rho))   rock only at r >= r_o, flux at r = r_o
  *   embedded:  I0(rho) K0(rho)/(2 pi lambda_s)       rock everywhere, source on r = r_o
  *
- * The factor exp(-s l/v) is a shift in time by the travel time l/v. The two remaining transforms
+ * The factor exp(-σ l/v) is a shift in time by the travel time l/v. The two remaining transforms
  * are inverted numerically with the fixed Talbot method (Abate & Valko 2004).
  */
 #ifndef WELLBORE_ANALYTICAL_SOLUTION_HH
