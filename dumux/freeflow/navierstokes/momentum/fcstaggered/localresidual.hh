@@ -13,6 +13,7 @@
 #define DUMUX_NAVIERSTOKES_MOMENTUM_FCSTAGGERED_LOCAL_RESIDUAL_HH
 
 #include <dumux/common/numeqvector.hh>
+#include <dumux/common/parameters.hh>
 #include <dumux/common/properties.hh>
 #include <dumux/discretization/extrusion.hh>
 #include <dumux/discretization/method.hh>
@@ -115,8 +116,11 @@ public:
                 const auto r = scv.center()[scv.dofAxis()];
                 const auto& scvf = (*scvfs(fvGeometry, scv).begin()); // the frontal scvf belonging to the scv
 
-                // Velocity term
-                source -= 2.0*problem.effectiveViscosity(element, fvGeometry, scvf) * elemVolVars[scv].velocity() / (r*r);
+                // the hoop stress is 2 mu u_r/r for the symmetrized and mu u_r/r for the unsymmetrized velocity gradient
+                static const bool enableUnsymmetrizedVelocityGradient
+                    = getParamFromGroup<bool>(problem.paramGroup(), "FreeFlow.EnableUnsymmetrizedVelocityGradient", false);
+                const Scalar hoopStressFactor = enableUnsymmetrizedVelocityGradient ? 1.0 : 2.0;
+                source -= hoopStressFactor*problem.effectiveViscosity(element, fvGeometry, scvf) * elemVolVars[scv].velocity() / (r*r);
 
                 // Pressure term (needed because we incorporate pressure in terms of a surface integral).
                  // grad(p) becomes div(pI) + (p/r)*n_r in cylindrical coordinates. The second term
