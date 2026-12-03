@@ -12,6 +12,7 @@
 #define DUMUX_TEST_FREEFLOW_NAVIERSTOKES_ANNULUS_MOMENTUM_PROBLEM_HH
 
 #include <cmath>
+#include <memory>
 #include <string>
 
 #include <dumux/common/parameters.hh>

@@ -11,6 +11,8 @@
 
 #include <config.h>
 #include <iostream>
+#include <memory>
+#include <vector>
 
 #include <dumux/common/initialize.hh>
 #include <dumux/common/dumuxmessage.hh>
@@ -35,7 +37,7 @@ int main(int argc, char** argv)
 {
     using namespace Dumux;
 
-    using TypeTag = Properties::TTag::TYPETAG;;
+    using TypeTag = Properties::TTag::TYPETAG;
 
     // maybe initialize MPI and/or multithreading backend
     initialize(argc, argv);
