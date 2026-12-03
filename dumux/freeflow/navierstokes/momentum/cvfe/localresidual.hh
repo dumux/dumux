@@ -148,7 +148,8 @@ public:
      * \param elemDisc The finite-volume geometry of the element
      * \param elemVars The variables for all local dofs of the element
      * \param scv The sub-control volume over which we integrate the source term
-     *
+     * \note With a rotational extrusion in 2D, the radial momentum balance contains additional
+     *       source terms from the cylindrical coordinates, see \cite Ferziger2020 (Chapter 9.9, Eq. (9.81)).
      */
     NumEqVector computeSource(const Problem& problem,
                               const Element& element,
@@ -175,10 +176,7 @@ public:
         const auto& data = ipData(elemDisc, scv);
         source +=  problem.density(element, elemDisc, data) * problem.gravity();
 
-        // Axisymmetric problems in 2D feature an extra source term arising from the transformation to cylindrical coordinates.
-        // See Ferziger/Peric: Computational methods for Fluid Dynamics (2020)
-        // https://doi.org/10.1007/978-3-319-99693-6
-        // Chapter 9.9 and Eq. (9.81) and comment on finite volume methods
+        // Axisymmetric problems in 2D: additional source terms from the cylindrical coordinates
         if constexpr (dim == 2 && isRotationalExtrusion<Extrusion>)
         {
             // the radius with respect to the rotation axis

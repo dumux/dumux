@@ -95,7 +95,8 @@ public:
      * \param scv The sub-control volume over which we integrate the source term
      * \note This is the default implementation for all models as sources are computed
      *       in the user interface of the problem
-     *
+     * \note With a rotational extrusion in 2D, the radial momentum balance contains additional
+     *       source terms from the cylindrical coordinates, see \cite Ferziger2020 (Chapter 9.9, Eq. (9.81)).
      */
     NumEqVector computeSource(const Problem& problem,
                               const Element& element,
@@ -106,9 +107,7 @@ public:
         NumEqVector source = ParentType::computeSource(problem, element, fvGeometry, elemVolVars, scv);
         source += problem.gravity()[scv.dofAxis()] * problem.density(element, scv);
 
-        // Axisymmetric problems in 2D feature an extra source terms arising from the transformation to cylindrical coordinates.
-        // See Ferziger/Peric: Computational methods for fluid dynamics chapter 8.
-        // https://doi.org/10.1007/978-3-540-68228-8 (page 301)
+        // Axisymmetric problems in 2D: additional source terms from the cylindrical coordinates
         if constexpr (dim == 2 && isRotationalExtrusion<Extrusion>)
         {
             if (scv.dofAxis() == Extrusion::radialAxis)
