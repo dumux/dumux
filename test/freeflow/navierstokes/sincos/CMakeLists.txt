@@ -19,6 +19,22 @@ dumux_add_test(NAME test_ff_navierstokes_sincos
                        --check "L2Abs(vx) mean 1.95"
                        --check "L2Abs(vy) mean 1.95")
 
+dumux_add_test(NAME test_ff_navierstokes_sincos_pq1bubble_simplex
+              SOURCES main.cc
+              LABELS freeflow navierstokes
+              TIMEOUT 3600
+              CMAKE_GUARD "( HAVE_UMFPACK AND dune-uggrid_FOUND )"
+              COMPILE_DEFINITIONS LINEARSOLVER=UMFPackIstlSolver<SeqLinearSolverTraits,LinearAlgebraTraitsFromAssembler<Assembler>>
+              COMPILE_DEFINITIONS TYPETAG_MOMENTUM=SincosTestMomentumPQ1Bubble TYPETAG_MASS=SincosTestMassBox GRIDTYPE=Dune::UGGrid<2>
+              COMMAND ${DUMUX_CONVERGENCETEST}
+              CMD_ARGS --command "${CMAKE_CURRENT_BINARY_DIR}/test_ff_navierstokes_sincos_pq1bubble_simplex params.input -Grid.CellType Simplex -Grid.UpperRight '6.28 6.28' -Problem.Name test_ff_navierstokes_sincos_pq1bubble_simplex -Problem.PrintConvergenceTestFile true -Problem.IsStationary true -Component.LiquidKinematicViscosity 0.001"
+                       --levels 64 128 256
+                       --level-args "-Grid.Cells '{0} {0}'"
+                       --errors test_ff_navierstokes_sincos_pq1bubble_simplex-errors.csv
+                       --check "L2Abs(p) mean 2.0"
+                       --check "L2Abs(vx) mean 2.0"
+                       --check "L2Abs(vy) mean 2.0")
+
 dumux_add_test(NAME test_ff_navierstokes_sincos_instationary
               TARGET test_ff_navierstokes_sincos
               LABELS freeflow

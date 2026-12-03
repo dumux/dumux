@@ -24,6 +24,9 @@
 #endif
 
 #include <dune/grid/yaspgrid.hh>
+#if HAVE_DUNE_UGGRID
+#include <dune/grid/uggrid.hh>
+#endif
 
 #include <dumux/freeflow/navierstokes/momentum/fcstaggered/model.hh>
 #include <dumux/freeflow/navierstokes/momentum/cvfe/model.hh>
@@ -53,6 +56,7 @@ struct SincosTest {};
 struct SincosTestMomentum { using InheritsFrom = std::tuple<SincosTest, NavierStokesMomentum, FaceCenteredStaggeredModel>; };
 struct SincosTestMass { using InheritsFrom = std::tuple<SincosTest, NavierStokesMassOneP, CCTpfaModel>; };
 struct SincosTestMomentumPQ1BubbleHybrid { using InheritsFrom = std::tuple<SincosTest, NavierStokesMomentumCVFE, PQ1BubbleHybridModel>; };
+struct SincosTestMomentumPQ1Bubble { using InheritsFrom = std::tuple<SincosTest, NavierStokesMomentumCVFE, PQ1BubbleModel>; };
 struct SincosTestMomentumPQ2Hybrid { using InheritsFrom = std::tuple<SincosTest, NavierStokesMomentumCVFE, PQ2HybridModel>; };
 struct SincosTestMassBox { using InheritsFrom = std::tuple<SincosTest, NavierStokesMassOneP, BoxModel>; };
 struct SincosTestMomentumOnly { using InheritsFrom = std::tuple<SincosTest>; };
@@ -72,7 +76,14 @@ public:
 
 // Set the grid type
 template<class TypeTag>
-struct Grid<TypeTag, TTag::SincosTest> { using type = Dune::YaspGrid<2, Dune::EquidistantOffsetCoordinates<GetPropType<TypeTag, Properties::Scalar>, 2> >; };
+struct Grid<TypeTag, TTag::SincosTest>
+{
+#ifdef GRIDTYPE
+    using type = GRIDTYPE;
+#else
+    using type = Dune::YaspGrid<2, Dune::EquidistantOffsetCoordinates<GetPropType<TypeTag, Properties::Scalar>, 2> >;
+#endif
+};
 
 // Set the problem property
 template<class TypeTag>

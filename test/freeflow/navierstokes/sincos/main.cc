@@ -27,6 +27,7 @@
 #include <dumux/common/typetraits/griddiscretization.hh>
 
 #include <dumux/io/grid/gridmanager_yasp.hh>
+#include <dumux/io/grid/gridmanager_ug.hh>
 #include <dumux/io/vtkoutputmodule.hh>
 
 #include <dumux/linear/seqsolverbackend.hh>
