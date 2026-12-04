@@ -64,17 +64,18 @@ namespace CVFELagrangeDetail {
 // Compute the VTK-ordering sort key for a DOF given its LocalKey.
 // Primary sort: highest codim first (corners before edges before faces before interior).
 // Secondary: VTK sub-entity slot (from dune_to_gfmt_sub_entity).
-// Tertiary: within-slot index, reversed for triangle edge subEntity 1.
+// Tertiary: within-slot index, reversed for the simplex edge subEntity 1.
 //
-// Triangle edge subEntity 1 (x=0, Dune direction v0→v2) maps to VTK slot 2 which
-// traverses in the opposite direction (v2→v0).  Negating key.index() makes larger
-// indices sort first, placing the DOF closer to v2 before the DOF closer to v0.
+// The edge subEntity 1 of triangles and tetrahedra (Dune direction v0→v2) maps to VTK
+// slot 2 which traverses in the opposite direction (v2→v0).  Negating key.index() makes
+// larger indices sort first, placing the DOF closer to v2 before the DOF closer to v0.
 inline std::tuple<int, int, int> vtkSortKey(const Dune::GeometryType& gt, const auto& key)
 {
     using namespace GridFormat::Dune::LagrangeDetail;
     const int codim  = key.codim();
     const int vtkSub = dune_to_gfmt_sub_entity(gt, key.subEntity(), codim);
-    const bool rev   = gt.isTriangle() && codim == 1 && key.subEntity() == 1;
+    const bool isSimplexEdge = (gt.isTriangle() || gt.isTetrahedron()) && codim == int(gt.dim()) - 1;
+    const bool rev   = isSimplexEdge && key.subEntity() == 1;
     const int within = rev ? -(int(key.index())) : int(key.index());
     return {-codim, vtkSub, within};
 }
