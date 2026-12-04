@@ -19,9 +19,12 @@
 #include <unordered_map>
 #include <type_traits>
 #include <functional>
+#include <utility>
+#include <bitset>
 
 #include <dune/common/exceptions.hh>
 #include <dune/common/indices.hh>
+#include <dune/common/hybridutilities.hh>
 #include <dune/grid/common/partitionset.hh>
 
 #include <dumux/common/parameters.hh>
@@ -29,10 +32,167 @@
 #include <dumux/common/typetraits/vector.hh>
 #include <dumux/common/typetraits/state.hh>
 #include <dumux/io/vtk/vtkreader.hh>
+#include <dumux/io/cvfehigherorderoutput.hh>
+#include <dumux/parallel/vectorcommdatahandle.hh>
 #include <dumux/discretization/method.hh>
 #include <dumux/common/gridcapabilities.hh>
 
+#if DUMUX_HAVE_GRIDFORMAT
+#include <dumux/io/cvfelagrangegrid.hh>
+#endif
+
 namespace Dumux {
+
+#ifndef DOXYGEN
+namespace Detail::LoadSolution {
+
+template<class GridGeometry>
+inline constexpr bool isPQ1Bubble = GridGeometry::discMethod == DiscretizationMethods::pq1bubble;
+
+template<class GridGeometry>
+inline constexpr bool isHigherOrderCVFE = GridGeometry::discMethod == DiscretizationMethods::pq2
+                                          || GridGeometry::discMethod == DiscretizationMethods::pq3;
+
+// discretization methods for which the data entries in the file are mapped to the dofs with dofIndices
+template<class GridGeometry>
+inline constexpr bool usesDofIndexMap = isPQ1Bubble<GridGeometry> || isHigherOrderCVFE<GridGeometry>;
+
+// discretization methods whose solution can be read correctly from vtk files
+template<class GridGeometry>
+inline constexpr bool isSupported = GridGeometry::discMethod == DiscretizationMethods::cctpfa
+                                    || GridGeometry::discMethod == DiscretizationMethods::ccmpfa
+                                    || GridGeometry::discMethod == DiscretizationMethods::box
+                                    || GridGeometry::discMethod == DiscretizationMethods::staggered
+                                    || usesDofIndexMap<GridGeometry>;
+
+/*!
+ * \brief The dof indices of the data entries in a vtk file, for the discretization methods with usesDofIndexMap
+ *
+ * - PQ1Bubble: the output of the VtkOutputModule, i.e. the vertex dofs as point data
+ *   (in the order of first visit by the interior elements) and the element dofs as cell data
+ * - PQ2/PQ3: the higher-order output on the Lagrange grid (see CVFELagrangeGrid), which
+ *   contains all dofs of the interior elements as point data
+ */
+template<class GridGeometry>
+std::vector<std::size_t> dofIndices(const GridGeometry& gridGeometry, const Dumux::VTKReader::DataType& dataType)
+{
+    std::vector<std::size_t> indices;
+    if constexpr (isPQ1Bubble<GridGeometry>)
+    {
+        const auto& gridView = gridGeometry.gridView();
+        const auto& dofMapper = gridGeometry.dofMapper();
+        if (dataType == Dumux::VTKReader::DataType::cellData)
+        {
+            int hasMultipleBubbles = 0;
+            for (const auto& element : elements(gridView, Dune::Partitions::interior))
+            {
+                if (dofMapper.indices(element).size() != 1)
+                    hasMultipleBubbles = 1;
+                indices.push_back(dofMapper.index(element));
+            }
+
+            // throw on all processes, a throw on one process only would deadlock the others
+            if (gridView.comm().max(hasMultipleBubbles))
+                DUNE_THROW(Dune::NotImplemented, "loadSolution for PQ1Bubble with more than one bubble dof per element");
+        }
+        else
+        {
+            constexpr int dim = GridGeometry::GridView::dimension;
+            std::vector<bool> visited(dofMapper.size(), false);
+            for (const auto& element : elements(gridView, Dune::Partitions::interior))
+            {
+                for (int vIdxLocal = 0; vIdxLocal < element.subEntities(dim); ++vIdxLocal)
+                {
+                    const auto dofIdx = dofMapper.subIndex(element, vIdxLocal, dim);
+                    if (!visited[dofIdx])
+                    {
+                        indices.push_back(dofIdx);
+                        visited[dofIdx] = true;
+                    }
+                }
+            }
+        }
+    }
+    else if constexpr (isHigherOrderCVFE<GridGeometry>)
+    {
+        if (dataType != Dumux::VTKReader::DataType::pointData)
+            DUNE_THROW(Dune::InvalidStateException, "The solution of " << GridGeometry::DiscretizationMethod::name()
+                                                    << " can only be read from point data");
+#if DUMUX_HAVE_GRIDFORMAT
+        using GridView = typename GridGeometry::GridView;
+        static constexpr int order = IO::cvfeOutputOrder<typename GridGeometry::DiscretizationMethod>;
+        const IO::CVFELagrangeGrid<GridView, order> lagrangeGrid(gridGeometry.gridView());
+        const int hasOtherLayout = lagrangeGrid.numberOfDofs() != gridGeometry.dofMapper().size();
+        if (gridGeometry.gridView().comm().max(hasOtherLayout))
+            DUNE_THROW(Dune::InvalidStateException, "The dof layout of " << GridGeometry::DiscretizationMethod::name()
+                       << " differs from the Lagrange layout of the higher-order output (custom dof mapper?)");
+
+        indices.reserve(lagrangeGrid.numberOfPoints());
+        for (const auto& point : lagrangeGrid.points())
+            indices.push_back(point.dofIndex);
+#else
+        DUNE_THROW(Dune::NotImplemented, "loadSolution for " << GridGeometry::DiscretizationMethod::name()
+                                         << " requires the GridFormat library (higher-order output)");
+#endif
+    }
+
+    return indices;
+}
+
+/*!
+ * \brief Check that the data read from a file matches the dofs it is mapped to
+ * \note Throws on all processes if the sizes differ on one of them, as a throw on one process
+ *       only would deadlock the others in the communication of the solution.
+ */
+template<class Communication>
+void checkDataSize(std::size_t dataSize, std::size_t numIndices,
+                   const std::string& fieldName, const std::string& fileName,
+                   bool isHigherOrderCVFE, const Communication& comm)
+{
+    const int hasLocalMismatch = dataSize != numIndices;
+    if (!comm.max(hasLocalMismatch))
+        return;
+
+    if (!hasLocalMismatch)
+        DUNE_THROW(Dune::InvalidStateException, "The field \"" << fieldName << "\" in " << fileName
+                   << " does not match the dofs on another process");
+    else if (isHigherOrderCVFE)
+        DUNE_THROW(Dune::InvalidStateException, "The field \"" << fieldName << "\" in " << fileName
+                   << " has " << dataSize << " entries but the higher-order output has " << numIndices << " points. "
+                   << "The solution of PQ2/PQ3 schemes can only be read from the higher-order output "
+                   << "(e.g. written by the VtkOutputModule with Vtk.AddHigherOrderOutput = true) on the same grid.");
+    else
+        DUNE_THROW(Dune::InvalidStateException, "The field \"" << fieldName << "\" in " << fileName
+                   << " has " << dataSize << " entries but " << numIndices << " were expected.");
+}
+
+//! Communicate the solution on ghost and overlap dofs of all codimensions
+template<class SolutionVector, class GridGeometry>
+void communicateDofs(SolutionVector& sol, const GridGeometry& gridGeometry)
+{
+    using GridView = typename GridGeometry::GridView;
+    using Grid = typename GridView::Traits::Grid;
+    const auto& dofMapper = gridGeometry.dofMapper();
+
+    static constexpr int dim = GridView::dimension;
+    std::bitset<dim+1> activeCodims;
+    Dune::Hybrid::forEach(std::make_index_sequence<dim+1>{}, [&](auto codim)
+    {
+        if (dofMapper.types(codim).empty())
+            return;
+        if (!Dune::Capabilities::canCommunicate<Grid, codim>::v)
+            DUNE_THROW(Dune::InvalidStateException, "Cannot call loadSolution on multiple processes for a grid that cannot communicate codim-" << codim << "-entities.");
+        activeCodims.set(codim);
+    });
+
+    // the dofs of an entity are sent in the order of the dof mapper's indices, which is the same on
+    // all processes for the supported schemes (the dofs on PQ3 edges and faces are ordered by global ids)
+    MultiCodimVectorCommDataHandleEqual<typename GridGeometry::DofMapper, SolutionVector, dim> dataHandle(dofMapper, sol, activeCodims);
+    gridGeometry.gridView().communicate(dataHandle, Dune::InteriorBorder_All_Interface, Dune::ForwardCommunication);
+}
+
+} // end namespace Detail::LoadSolution
+#endif // DOXYGEN
 
 /*!
  * \ingroup InputOutput
@@ -115,6 +275,8 @@ auto loadSolutionFromVtkFile(SolutionVector& sol,
                   << "Make sure that the model concepts are compatible, "
                   << "and be sure to provide initial conditions for the missing primary variables. \n";
 
+    [[maybe_unused]] const auto dofIndices = Detail::LoadSolution::dofIndices(gridGeometry, dataType);
+
     for (std::size_t targetPvIdx = 0; targetPvIdx < targetSolutionSize; ++targetPvIdx)
     {
         std::vector<Scalar> vec;
@@ -126,6 +288,16 @@ auto loadSolutionFromVtkFile(SolutionVector& sol,
         {
             std::cout << "The loaded solution does not have a field named \"" << targetPvName << "\". "
                       << "Make sure this field is filled using the initial method in the problem definition. \n";
+            continue;
+        }
+
+        if constexpr (Detail::LoadSolution::usesDofIndexMap<GridGeometry>)
+        {
+            Detail::LoadSolution::checkDataSize(vec.size(), dofIndices.size(), targetPvName, fileName,
+                                                Detail::LoadSolution::isHigherOrderCVFE<GridGeometry>,
+                                                gridGeometry.gridView().comm());
+            for (std::size_t i = 0; i < vec.size(); ++i)
+                sol[dofIndices[i]][targetPvIdx] = vec[i];
             continue;
         }
 
@@ -221,6 +393,12 @@ auto loadSolutionFromVtkFile(SolutionVector& sol,
                   << "Make sure that the model concepts are compatible, "
                   << "and be sure to provide initial conditions for the missing primary variables. \n";
 
+    [[maybe_unused]] const auto dofIndices = Detail::LoadSolution::dofIndices(gridGeometry, dataType);
+    if constexpr (Detail::LoadSolution::usesDofIndexMap<GridGeometry>)
+        Detail::LoadSolution::checkDataSize(stateAtDof.size(), dofIndices.size(), "phase presence", fileName,
+                                            Detail::LoadSolution::isHigherOrderCVFE<GridGeometry>,
+                                            gridGeometry.gridView().comm());
+
     for (std::size_t targetPvIdx = 0; targetPvIdx < targetSolutionSize; ++targetPvIdx)
     {
         std::unordered_map<int, std::vector<Scalar>> data;
@@ -236,6 +414,19 @@ auto loadSolutionFromVtkFile(SolutionVector& sol,
                           << "Make sure this field is filled using the initial method in the problem definition. \n";
                 continue;
             }
+        }
+
+        if constexpr (Detail::LoadSolution::usesDofIndexMap<GridGeometry>)
+        {
+            for (std::size_t i = 0; i < dofIndices.size(); ++i)
+            {
+                const auto state = stateAtDof[i];
+                sol[dofIndices[i]].setState(state);
+                // the field for this state might be missing (see message above)
+                if (const auto& values = data[state]; !values.empty())
+                    sol[dofIndices[i]][targetPvIdx] = values[i];
+            }
+            continue;
         }
 
         if (dataType == VTKReader::DataType::cellData)
@@ -322,6 +513,12 @@ auto createPVNameFunction(const std::string& paramGroup = "")
  * \ingroup InputOutput
  * \brief load a solution vector from file
  * \note Supports the following file extensions: *.vtu *.vtp *.pvtu, *.pvtp
+ * \note For the CVFE schemes PQ1Bubble, PQ2 and PQ3 only *.vtu and *.pvtu files are supported.
+ *       PQ1Bubble solutions are read from the output of the VtkOutputModule (vertex dofs as point data,
+ *       element dofs as cell data). PQ2 and PQ3 solutions are read from the higher-order output on the
+ *       Lagrange grid (VtkOutputModule with Vtk.AddHigherOrderOutput = true, requires GridFormat).
+ *       For other schemes (e.g. fcdiamond, pq1nonconforming, fcstaggered) a warning is issued
+ *       as their solution cannot be read correctly.
  * \param sol the solution vector to read from file
  * \param fileName the file name of the file to read from
  * \param targetPvNameFunc a function with the signature std::string(int pvIdx)
@@ -334,11 +531,35 @@ void loadSolution(SolutionVector& sol,
                   PvNameFunc&& targetPvNameFunc,
                   const GridGeometry& gridGeometry)
 {
+    if constexpr (!Detail::LoadSolution::isSupported<GridGeometry>)
+        if (gridGeometry.gridView().comm().rank() == 0)
+            std::cerr << "Warning: loadSolution does not support the discretization method "
+                      << GridGeometry::discMethod << " correctly. "
+                      << "The solution is read as cell data, which is most likely wrong." << std::endl;
+
     const auto extension = fileName.substr(fileName.find_last_of(".") + 1);
-    auto dataType = GridGeometry::discMethod == DiscretizationMethods::box ?
+    auto dataType = GridGeometry::discMethod == DiscretizationMethods::box
+                    || Detail::LoadSolution::usesDofIndexMap<GridGeometry> ?
                     VTKReader::DataType::pointData : VTKReader::DataType::cellData;
 
-    if (extension == "vtu" || extension == "vtp" || extension == "vti")
+    // the VtkOutputModule writes the vertex dofs of PQ1Bubble as point data and the element dofs as cell data
+    if constexpr (Detail::LoadSolution::isPQ1Bubble<GridGeometry>)
+    {
+        if (extension != "vtu" && extension != "pvtu")
+            DUNE_THROW(Dune::NotImplemented, "loadSolution for PQ1Bubble from a file with extension " << extension);
+
+        loadSolutionFromVtkFile(sol, fileName, targetPvNameFunc, gridGeometry, VTKReader::DataType::pointData);
+        loadSolutionFromVtkFile(sol, fileName, targetPvNameFunc, gridGeometry, VTKReader::DataType::cellData);
+    }
+    else if constexpr (Detail::LoadSolution::isHigherOrderCVFE<GridGeometry>)
+    {
+        if (extension != "vtu" && extension != "pvtu")
+            DUNE_THROW(Dune::NotImplemented, "loadSolution for " << GridGeometry::DiscretizationMethod::name()
+                                             << " from a file with extension " << extension);
+
+        loadSolutionFromVtkFile(sol, fileName, targetPvNameFunc, gridGeometry, dataType);
+    }
+    else if (extension == "vtu" || extension == "vtp" || extension == "vti")
     {
         if (GridGeometry::discMethod == DiscretizationMethods::staggered && extension == "vtp")
             dataType = VTKReader::DataType::pointData;
@@ -359,7 +580,9 @@ void loadSolution(SolutionVector& sol,
     if (gridGeometry.gridView().comm().size() > 1)
     {
         using GridView = typename GridGeometry::GridView;
-        if (dataType == VTKReader::DataType::cellData)
+        if constexpr (Detail::LoadSolution::usesDofIndexMap<GridGeometry>)
+            Detail::LoadSolution::communicateDofs(sol, gridGeometry);
+        else if (dataType == VTKReader::DataType::cellData)
         {
             LoadSolutionDataHandle<SolutionVector, typename GridGeometry::ElementMapper, 0>
                 dataHandle(sol, gridGeometry.elementMapper());

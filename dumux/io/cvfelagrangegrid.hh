@@ -168,6 +168,9 @@ public:
     const GV& gridView() const { return gridView_; }
 
     std::size_t numberOfPoints() const { return usedDofs_.size(); }
+
+    //! The number of Lagrange dofs of the grid view (including those of non-interior elements)
+    std::size_t numberOfDofs() const { return dofMapper_.size(); }
     std::size_t numberOfCells()  const { return numCells_; }
 
     std::size_t numberOfCellPoints(const Element& e) const
