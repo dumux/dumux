@@ -2875,6 +2875,14 @@
             "Whether or not the pore resistance should be considered on runtime."
         ]
     },
+    "Vtk.AddHigherOrderOutput": {
+        "defaultValue": [
+            "false"
+        ],
+        "explanation": [
+            "Whether to additionally write the volume variables of PQ2/PQ3 schemes on a higher-order Lagrange grid (requires GridFormat)"
+        ]
+    },
     "Vtk.AddProcessRank": {
         "defaultValue": [
             "true"

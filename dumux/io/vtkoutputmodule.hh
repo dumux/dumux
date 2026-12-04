@@ -13,8 +13,10 @@
 #define DUMUX_IO_VTK_OUTPUT_MODULE_HH
 
 #include <functional>
+#include <iostream>
 #include <memory>
 #include <string>
+#include <type_traits>
 
 #include <dune/common/timer.hh>
 #include <dune/common/fvector.hh>
@@ -40,6 +42,10 @@
 
 #include <dumux/io/vtk/function.hh>
 #include <dumux/io/vtk/fieldtype.hh>
+#include <dumux/io/cvfehigherorderoutput.hh>
+#if DUMUX_HAVE_GRIDFORMAT
+#include <dumux/io/gridwriter.hh>
+#endif
 #include "velocityoutput.hh"
 
 namespace Dumux {
@@ -342,6 +348,11 @@ private:
  * variables and timesteps. Certain predefined fields can be registered on
  * initialization and/or be turned on/off using the designated properties. Additionally
  * non-standardized scalar and vector fields can be added to the writer manually.
+ *
+ * For the PQ2 and PQ3 schemes, the usual output only contains the degrees of freedom on the grid vertices.
+ * With the runtime parameter `Vtk.AddHigherOrderOutput = true` (requires the GridFormat library),
+ * the volume variables are additionally written on a VTK Lagrange grid of the order of the scheme
+ * (`<name>_ho.pvd`), which contains all degrees of freedom and can be read with loadSolution.
  */
 template<class GridVariables, class SolutionVector>
 class VtkOutputModule : public VtkOutputModuleBase<Dumux::GridDiscretization_t<GridVariables>>
@@ -367,6 +378,18 @@ class VtkOutputModule : public VtkOutputModuleBase<Dumux::GridDiscretization_t<G
     static constexpr bool isPQ1Bubble = GridGeometry::discMethod == DiscretizationMethods::pq1bubble;
     static constexpr bool isPQ2 = GridGeometry::discMethod == DiscretizationMethods::pq2;
     static constexpr bool isPQ3 = GridGeometry::discMethod == DiscretizationMethods::pq3;
+    static constexpr bool isFCStaggered = GridGeometry::discMethod == DiscretizationMethods::fcstaggered;
+
+    // the dofs of PQ2/PQ3 coincide with the nodes of the Lagrange grid of the higher-order output
+    static constexpr bool supportsHigherOrderOutput = isPQ2 || isPQ3;
+
+#if DUMUX_HAVE_GRIDFORMAT
+    struct NoHigherOrderWriter {};
+    using HigherOrderWriterPtr = std::conditional_t<supportsHigherOrderOutput,
+        std::unique_ptr<IO::CVFEHigherOrderGridWriter<GridGeometry>>,
+        NoHigherOrderWriter
+    >;
+#endif
 
     struct VolVarScalarDataInfo { std::function<Scalar(const VV&)> get; std::string name; Dumux::Vtk::Precision precision_; };
     struct VolVarVectorDataInfo { std::function<VolVarsVector(const VV&)> get; std::string name; Dumux::Vtk::Precision precision_; };
@@ -392,6 +415,9 @@ public:
     {
         enableVelocityOutput_ = getParamFromGroup<bool>(this->paramGroup(), "Vtk.AddVelocity", false);
         addProcessRank_ = getParamFromGroup<bool>(this->paramGroup(), "Vtk.AddProcessRank", true);
+
+        initHigherOrderOutput_();
+        warnAboutIncompleteOutput_();
     }
 
     //////////////////////////////////////////////////////////////////////////////////////////////
@@ -706,6 +732,13 @@ private:
         //////////////////////////////////////////////////////////////
         this->sequenceWriter().write(time, type);
 
+        // the volume variables on the Lagrange grid of the higher-order output
+#if DUMUX_HAVE_GRIDFORMAT
+        if constexpr (supportsHigherOrderOutput)
+            if (higherOrderWriter_)
+                writeHigherOrder_(time, volVarScalarData, volVarVectorData);
+#endif
+
         //////////////////////////////////////////////////////////////
         //! (3) Clear the writer
         //////////////////////////////////////////////////////////////
@@ -956,6 +989,125 @@ private:
             return gridGeometry().elementMapper().size();
     }
 
+    //! Create the writer for the higher-order output if requested and possible
+    void initHigherOrderOutput_()
+    {
+        if (!getParamFromGroup<bool>(this->paramGroup(), "Vtk.AddHigherOrderOutput", false))
+            return;
+
+        const bool verbose = this->verbose();
+#if DUMUX_HAVE_GRIDFORMAT
+        if constexpr (supportsHigherOrderOutput)
+        {
+            if (this->dataMode() != Dune::VTK::conforming)
+            {
+                if (verbose)
+                    std::cerr << "Warning: Vtk.AddHigherOrderOutput is only supported with conforming VTK output. "
+                              << "No higher-order output is written for \"" << this->name() << "\"." << std::endl;
+                return;
+            }
+
+            // the default format of IO::OutputModule, which cannot be referenced here as it
+            // requires grid variables with volume variables (not the case for hybrid schemes)
+            static constexpr auto format = IO::Format::pvd_with(
+                IO::Format::vtu.with({
+                    .encoder = IO::Encoding::ascii,
+                    .compressor = IO::Compression::none,
+                    .data_format = IO::VTK::DataFormat::inlined
+                })
+            );
+
+            higherOrderWriter_ = std::make_unique<IO::CVFEHigherOrderGridWriter<GridGeometry>>(
+                format, gridGeometry().gridView(), this->name() + "_ho"
+            );
+        }
+        else if (verbose)
+            std::cerr << "Warning: Vtk.AddHigherOrderOutput is not supported for the discretization method "
+                      << GridGeometry::discMethod << " (only for pq2 and pq3). "
+                      << "No higher-order output is written for \"" << this->name() << "\"." << std::endl;
+#else
+        if (verbose)
+            std::cerr << "Warning: Vtk.AddHigherOrderOutput requires the GridFormat library. "
+                      << "No higher-order output is written for \"" << this->name() << "\"." << std::endl;
+#endif
+    }
+
+    //! Warn if the output of the discretization method misses dofs or is not correct
+    void warnAboutIncompleteOutput_() const
+    {
+        if (!this->verbose())
+            return;
+
+        if constexpr (isPQ2 || isPQ3)
+        {
+            if (this->dataMode() == Dune::VTK::conforming && !hasHigherOrderOutput_())
+                std::cerr << "Warning: The VTK output of \"" << this->name() << "\" (" << GridGeometry::discMethod << ") "
+                          << "only contains the degrees of freedom on the grid vertices. "
+#if DUMUX_HAVE_GRIDFORMAT
+                          << "Set Vtk.AddHigherOrderOutput = true to also write all degrees of freedom "
+                          << "on a higher-order Lagrange grid."
+#else
+                          << "The higher-order output (Vtk.AddHigherOrderOutput) requires the GridFormat library."
+#endif
+                          << std::endl;
+        }
+        else if constexpr (isDiamond)
+        {
+            if (this->dataMode() == Dune::VTK::conforming)
+                std::cerr << "Warning: The conforming VTK output of \"" << this->name() << "\" (" << GridGeometry::discMethod << ") "
+                          << "is not correct as the degrees of freedom are located on the element facets. "
+                          << "Use the nonconforming output (Dune::VTK::nonconforming) instead." << std::endl;
+        }
+        else if constexpr (isFCStaggered)
+            std::cerr << "Warning: The VTK output of \"" << this->name() << "\" (" << GridGeometry::discMethod << ") "
+                      << "is not correct as the degrees of freedom are located on the element facets." << std::endl;
+    }
+
+    bool hasHigherOrderOutput_() const
+    {
+#if DUMUX_HAVE_GRIDFORMAT
+        if constexpr (supportsHigherOrderOutput)
+            return static_cast<bool>(higherOrderWriter_);
+#endif
+        return false;
+    }
+
+#if DUMUX_HAVE_GRIDFORMAT
+    //! Write the dof-indexed volume variables on the Lagrange grid of the higher-order output
+    void writeHigherOrder_(double time,
+                           const std::vector<std::vector<Scalar>>& volVarScalarData,
+                           const std::vector<std::vector<VolVarsVector>>& volVarVectorData)
+    {
+        // the grid may have changed since the last write (e.g. grid adaption)
+        auto& writer = *higherOrderWriter_;
+        writer.update();
+        writer.clear();
+
+        // the field data has to be alive until the writer has written it
+        const auto setPointField = [&](const auto& data, const std::string& name, Dumux::Vtk::Precision precision)
+        {
+            if (precision == Dumux::Vtk::Precision::float64)
+                writer.setPointField(name, data, IO::Precision::float64);
+            else
+                writer.setPointField(name, data, IO::Precision::float32);
+        };
+
+        for (std::size_t i = 0; i < volVarScalarDataInfo_.size(); ++i)
+            setPointField(volVarScalarData[i], volVarScalarDataInfo_[i].name, volVarScalarDataInfo_[i].precision_);
+        for (std::size_t i = 0; i < volVarVectorDataInfo_.size(); ++i)
+            setPointField(volVarVectorData[i], volVarVectorDataInfo_[i].name, volVarVectorDataInfo_[i].precision_);
+
+        if (addProcessRank_)
+        {
+            const int rank = gridGeometry().gridView().comm().rank();
+            writer.setCellField("process rank", [rank](const auto&) { return rank; }, IO::Precision::int32);
+        }
+
+        writer.write(time);
+        writer.clear();
+    }
+#endif
+
     const GridVariables& gridVariables_;
     const SolutionVector& sol_;
 
@@ -965,6 +1117,10 @@ private:
     std::shared_ptr<VelocityOutput> velocityOutput_; //!< The velocity output policy
     bool enableVelocityOutput_ = false;
     bool addProcessRank_ = true;
+
+#if DUMUX_HAVE_GRIDFORMAT
+    HigherOrderWriterPtr higherOrderWriter_; //!< The writer of the higher-order output (PQ2/PQ3)
+#endif
 };
 
 } // end namespace Dumux
