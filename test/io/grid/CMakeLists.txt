@@ -93,3 +93,37 @@ dumux_add_test(NAME test_gridformat_vtkhdf
                SOURCES test_gridformat_vtkhdf.cc
                CMAKE_GUARD DUMUX_HAVE_GRIDFORMAT
                LABELS unit io)
+
+dumux_add_test(NAME test_loadsolution_cvfe_cube_2d
+               SOURCES test_loadsolution_cvfe.cc
+               CMAKE_GUARD DUMUX_HAVE_GRIDFORMAT
+               COMPILE_DEFINITIONS GRIDTYPE=Dune::YaspGrid<2>
+               COMPILE_DEFINITIONS GRIDNAME="cube_2d"
+               MPI_RANKS 1 2
+               TIMEOUT 100
+               LABELS unit io)
+
+dumux_add_test(NAME test_loadsolution_cvfe_simplex_2d
+               SOURCES test_loadsolution_cvfe.cc
+               CMAKE_GUARD "( DUMUX_HAVE_GRIDFORMAT AND dune-alugrid_FOUND )"
+               COMPILE_DEFINITIONS GRIDTYPE=Dune::ALUGrid<2,2,Dune::simplex,Dune::nonconforming>
+               COMPILE_DEFINITIONS GRIDNAME="simplex_2d"
+               MPI_RANKS 1 2
+               TIMEOUT 100
+               LABELS unit io)
+
+dumux_add_test(NAME test_loadsolution_cvfe_cube_3d
+               SOURCES test_loadsolution_cvfe.cc
+               CMAKE_GUARD DUMUX_HAVE_GRIDFORMAT
+               COMPILE_DEFINITIONS GRIDTYPE=Dune::YaspGrid<3>
+               COMPILE_DEFINITIONS GRIDNAME="cube_3d"
+               LABELS unit io)
+
+dumux_add_test(NAME test_loadsolution_cvfe_simplex_3d
+               SOURCES test_loadsolution_cvfe.cc
+               CMAKE_GUARD "( DUMUX_HAVE_GRIDFORMAT AND dune-alugrid_FOUND )"
+               COMPILE_DEFINITIONS GRIDTYPE=Dune::ALUGrid<3,3,Dune::simplex,Dune::nonconforming>
+               COMPILE_DEFINITIONS GRIDNAME="simplex_3d"
+               MPI_RANKS 1 2
+               TIMEOUT 100
+               LABELS unit io)
