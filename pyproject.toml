@@ -15,8 +15,14 @@ name = "dumux"
 dynamic = ["version"]
 description = "DuMux is a module for the simulation of coupled flow, transport and deformation processes"
 readme = "README.md"
-license = "GPL-3.0-or-later"
-license-files = ["LICENSE.md", "LICENSES/*"]
+license = "GPL-3.0-or-later AND BSL-1.0 AND CC-BY-4.0 AND CC0-1.0 AND LicenseRef-fmt AND MIT AND Zlib"
+# the submodule deps/gridformat bundles gridformat and HighFive
+license-files = [
+  "LICENSE.md",
+  "LICENSES/*",
+  "deps/gridformat/LICENSE.txt",
+  "deps/gridformat/deps/HighFive/LICENSE",
+]
 requires-python = ">=3.9"
 authors = [{ name = "The DuMux Team", email = "dumux@listserv.uni-stuttgart.de" }]
 dependencies = [
@@ -44,7 +50,17 @@ wheel.install-dir = "${SKBUILD_DATA_DIR}"
 wheel.packages = ["python/dumux"]
 # DUNE's CMake also installs the metadata file under python/, the layout of classic scikit-build
 wheel.exclude = ["**/CMakeLists.txt", "**/*.cc", "/python/"]
-sdist.exclude = ["test/", "examples/", "doc/", "docker/", ".gitlab/", ".gitlab-ci/", "patches/"]
+sdist.exclude = [
+  "test/",
+  "examples/",
+  "doc/",
+  "docker/",
+  ".gitlab/",
+  ".gitlab-ci/",
+  "patches/",
+  # the unit-test framework of HighFive, which gridformat does not build
+  "/deps/gridformat/deps/HighFive/deps/catch2/",
+]
 
 [tool.scikit-build.metadata.version]
 provider = "scikit_build_core.metadata.regex"
