@@ -37,6 +37,7 @@
 #include <dumux/io/vtkoutputmodule.hh>
 #include <dumux/io/vtk/function.hh>
 #include <dumux/io/vtk/intersectionwriter.hh>
+#include <dumux/io/cvfehigherorderoutput.hh>
 
 #include <dumux/linear/seqsolverbackend.hh>
 #include <dumux/nonlinear/newtonsolver.hh>
@@ -53,12 +54,6 @@
 #include <test/freeflow/navierstokes/errors.hh>
 
 #include "properties_momentum.hh"
-
-#if DUMUX_HAVE_GRIDFORMAT
-#include <dumux/io/gridwriter.hh>
-#include <dumux/io/cvfegridfunction.hh>
-#include <dumux/io/cvfelagrangegrid.hh>
-#endif
 
 namespace Dumux {
 
@@ -186,56 +181,6 @@ void updateRank(
     }
 }
 
-// Higher-order VTK output using CVFEGridFunction (no Dune::Functions needed).
-// The Lagrange VTK order matches the FE polynomial degree so ParaView shows
-// the full high-order solution:
-//   pq1bubble  → order 2  (P1 + cubic bubble; order 2 shows vertex+edge DOFs)
-//   pq2        → order 2  (P2/Q2 elements)
-//   pq3        → order 3  (P3/Q3 elements)
-//   others     → order 1  (e.g. box/fcdiamond)
-template<class GridGeometry, class SolutionVector>
-void writeHigherOrderVTK(
-    const GridGeometry& gridGeometry,
-    const SolutionVector& x,
-    const std::string& fileName
-){
-#if DUMUX_HAVE_GRIDFORMAT
-    if constexpr (DiscretizationMethods::isCVFE<typename GridGeometry::DiscretizationMethod>)
-    {
-        if constexpr (GridGeometry::discMethod == DiscretizationMethods::pq2)
-        {
-            IO::GridWriter hoWriter{IO::Format::vtu, gridGeometry.gridView(), IO::order<2>};
-            hoWriter.setPointField("velocity", x);
-            hoWriter.write(fileName);
-        }
-        else if constexpr (GridGeometry::discMethod == DiscretizationMethods::pq3)
-        {
-            IO::GridWriter hoWriter{IO::Format::vtu, gridGeometry.gridView(), IO::order<3>};
-            hoWriter.setPointField("velocity", x);
-            hoWriter.write(fileName);
-        }
-        else
-        {
-            // Other CVFE methods (box, pq1bubble, fcdiamond): use the generic
-            // GridWriter with CVFEGridFunction and matching Lagrange order.
-            const auto hoFunc = IO::cvfeGridFunction(gridGeometry, x);
-            if constexpr (GridGeometry::discMethod == DiscretizationMethods::pq1bubble)
-            {
-                IO::GridWriter hoWriter{IO::Format::vtu, gridGeometry.gridView(), IO::order<2>};
-                hoWriter.setPointField("velocity", hoFunc);
-                hoWriter.write(fileName);
-            }
-            else
-            {
-                IO::GridWriter hoWriter{IO::Format::vtu, gridGeometry.gridView(), IO::order<1>};
-                hoWriter.setPointField("velocity", hoFunc);
-                hoWriter.write(fileName);
-            }
-        }
-    }
-#endif
-}
-
 } // end namespace Dumux
 
 
@@ -348,7 +293,10 @@ int main(int argc, char** argv)
                   && GridGeometry::discMethod != DiscretizationMethods::box)
         faceVtk.write(baseName + "_face" + discSuffix + rankSuffix + "_1", Dune::VTK::ascii);
 
-    Dumux::writeHigherOrderVTK(*gridGeometry, x, baseName + "_ho" + discSuffix);
+#if DUMUX_HAVE_GRIDFORMAT
+    if constexpr (DiscretizationMethods::isCVFE<typename GridGeometry::DiscretizationMethod>)
+        IO::writeHigherOrderSolution(*gridGeometry, x, "velocity", baseName + "_ho" + discSuffix);
+#endif
 
     Dumux::printErrors(problem, *gridVariables, x);
 
