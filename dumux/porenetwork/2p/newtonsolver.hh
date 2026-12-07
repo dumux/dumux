@@ -49,6 +49,8 @@ public:
         auto& gridVariables = this->assembler().gridVariables();
         auto& invasionState = gridVariables.gridFluxVarsCache().invasionState();
         switchedInLastIteration_ = invasionState.update(uCurrentIter, gridVariables.curGridVolVars(), gridVariables.gridFluxVarsCache());
+        if (switchedInLastIteration_)
+            this->invalidateJacobian();
 
         // If the solution is about to be accepted, check for accuracy and trigger a retry
         // with a decreased time step size if necessary.
