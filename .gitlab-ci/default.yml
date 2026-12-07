@@ -152,6 +152,7 @@ select tests:
 
       elif [[ -n "$MR_TARGET_BRANCH_NAME" ]]; then
           echo "Detecting changes w.r.t to target branch '$MR_TARGET_BRANCH_NAME'"
+          git fetch --depth=1 origin "+refs/heads/${MR_TARGET_BRANCH_NAME}:refs/remotes/origin/${MR_TARGET_BRANCH_NAME}"
           python3 bin/testing/getchangedfiles.py --outfile changedfiles.txt \
                                                  --target-tree origin/$MR_TARGET_BRANCH_NAME
           python3 bin/testing/findtests.py --outfile affectedtests.json \
@@ -160,6 +161,7 @@ select tests:
 
       elif [[ -n "$REFERENCE_SHA" ]]; then
           echo "Detecting changes w.r.t to reference commit $REFERENCE_SHA"
+          git fetch --depth=1 origin "$REFERENCE_SHA"
           python3 bin/testing/getchangedfiles.py --outfile changedfiles.txt \
                                                  --source-tree HEAD \
                                                  --target-tree $REFERENCE_SHA
