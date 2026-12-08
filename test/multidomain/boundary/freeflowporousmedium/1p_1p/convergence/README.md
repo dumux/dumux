@@ -152,3 +152,28 @@ With BJ, all outer boundaries have Dirichlet conditions:
 - With stress on all outer free-flow boundaries, a rigid rotation of the free flow is held only by the Darcy flux; it gives $\mathbb{P}^\text{hy}_{2}\times\mathbb{P}^\text{fv}_{1} / \mathbb{P}^\text{fv}_{1}$ $40$ times the $\lVert \boldsymbol{v}^\text{ff}_h - \boldsymbol{v}^\text{ff} \rVert_{H^1(\Omega^\text{ff})}$ of $\mathbb{P}^\text{fe}_{2}\times\mathbb{P}^\text{fv}_{1} / \mathbb{P}^\text{fv}_{1}$.
 - The hybrid pressure errors are up to $15$ times larger than the finite element ones in the $L^2$ norms: a smooth error, visible because the pressure is small compared with the viscous force.
 - With BJ, the slip condition uses the discrete Darcy velocity $-\frac{\boldsymbol{K}}{\mu}\nabla p^\text{pm}_h$, which a $\mathbb{P}_1$ pressure gives only to first order; the tabulated norms still converge with the orders of the free-flow spaces.
+
+### Navier-Stokes Flow {#benchmark-ffpm-navier-stokes}
+
+The solution of Schneider et al. @cite Schneider2020 with $\rho = 1$ and $\boldsymbol{K} = \mathrm{diag}(1, e^{-2})$, with stress and
+normal Darcy flux at $x = 0$ and Dirichlet conditions elsewhere; the slip condition uses the unsymmetrized velocity gradient.
+The momentum equation and the stress on the outer boundaries contain the convective flux
+$\rho\boldsymbol{v}^\text{ff}\left(\boldsymbol{v}^\text{ff}\right)^T$:
+
+$$\boldsymbol{v}^\text{ff} = \begin{pmatrix} y \\ -y\sin(\pi x) \end{pmatrix}, \qquad p^\text{ff} = -y^2\sin^2(\pi x), \qquad p^\text{pm} = \left(e^{y + 1} + 2 - e^2\right)\sin(\pi x).$$
+
+![Convergence for the Navier-Stokes case](ffpm_navierstokes_convergence.svg){html: width=100%}
+
+| Discretization | $\lVert \boldsymbol{v}^\text{ff}_h - \boldsymbol{v}^\text{ff} \rVert_{H^1(\Omega^\text{ff})}$ ||| $\lVert p^\text{ff}_h - p^\text{ff} \rVert_{L^2(\Omega^\text{ff})}$ ||| $\lVert p^\text{pm}_h - p^\text{pm} \rVert_{L^2(\Omega^\text{pm})}$ |||
+|:--|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| | max | min | rate | max | min | rate | max | min | rate |
+| staggered / TPFA | – | – | – | 1.6e-3\* | 2.5e-5\* | 2.00\* | 5.8e-4\* | 9.1e-6\* | 2.00\* |
+| $\mathbb{P}^\text{fv}_{1+b}\times\mathbb{P}^\text{fv}_{1} / \mathbb{P}^\text{fv}_{1}$ | 7.8e-2 | 9.8e-3 | 1.00 | 1.0e-2 | 4.2e-4 | 1.52 | 1.3e-3 | 2.0e-5 | 2.00 |
+| $\mathbb{P}^\text{hy}_{1+b}\times\mathbb{P}^\text{fv}_{1} / \mathbb{P}^\text{fv}_{1}$ | 7.9e-2 | 9.8e-3 | 1.00 | 1.1e-2 | 4.5e-4 | 1.52 | 1.3e-3 | 2.0e-5 | 2.00 |
+| $\mathbb{P}^\text{hy}_{2}\times\mathbb{P}^\text{fv}_{1} / \mathbb{P}^\text{fv}_{1}$ | 6.1e-3 | 9.8e-5 | 2.00 | 9.9e-3 | 1.5e-4 | 2.00 | 4.9e-3 | 7.7e-5 | 2.00 |
+| $\mathbb{P}^\text{fe}_{2}\times\mathbb{P}^\text{fv}_{1} / \mathbb{P}^\text{fv}_{1}$ | 5.7e-3 | 9.2e-5 | 2.00 | 7.7e-3 | 1.2e-4 | 2.00 | 4.9e-3 | 7.7e-5 | 2.00 |
+| $\mathbb{P}^\text{fe}_{2}\times\mathbb{P}^\text{fe}_{1} / \mathbb{P}^\text{fe}_{1}$ | 6.3e-3 | 1.0e-4 | 2.00 | 7.5e-3 | 1.2e-4 | 2.00 | 6.2e-3 | 9.8e-5 | 2.00 |
+| $\mathbb{P}^\text{hy}_{3}\times\mathbb{P}^\text{hy}_{2} / \mathbb{P}^\text{hy}_{3}$ | 6.3e-4 | 1.3e-6 | 2.99 | 1.3e-3 | 2.6e-6 | 3.00 | 1.0e-5 | 2.5e-9 | 3.99 |
+| $\mathbb{P}^\text{fe}_{3}\times\mathbb{P}^\text{fe}_{2} / \mathbb{P}^\text{fe}_{3}$ | 6.1e-4 | 1.3e-6 | 2.99 | 1.2e-3 | 2.6e-6 | 2.99 | 9.2e-6 | 2.2e-9 | 4.01 |
+
+- The control-volume finite element schemes use `Flux.InterpolateMomentum = true`; with the default, which weights the momenta at the degrees of freedom of both sides with `Flux.UpwindWeight` (0.5 here), $\mathbb{P}^\text{hy}_{3}$ converges with order 2 only.

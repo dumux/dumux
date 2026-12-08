@@ -51,6 +51,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
         <tab type="user" url="@ref benchmark-ffpm-beavers-joseph" visible="yes" title="Beavers-Joseph channel" intro=""/>
         <tab type="user" url="@ref benchmark-ffpm-shiue" visible="yes" title="Shiue examples" intro=""/>
         <tab type="user" url="@ref benchmark-ffpm-rybak" visible="yes" title="Rybak case" intro=""/>
+        <tab type="user" url="@ref benchmark-ffpm-navier-stokes" visible="yes" title="Navier-Stokes flow" intro=""/>
       </tab>
       <tab type="usergroup" url="@ref shallow-water-benchmarks" visible="yes" title="Shallow water" intro="">
         <tab type="user" url="@ref benchmark-dam-break" visible="yes" title="Wet dam break" intro=""/>
