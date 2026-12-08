@@ -51,3 +51,63 @@ cells:
 - $\mathbb{P}^\text{fv}_{1+b}$ and $\mathbb{P}^\text{hy}_{1+b}$: $\lVert \boldsymbol{v}^\text{ff}_h - \boldsymbol{v}^\text{ff} \rVert_{L^2(\Omega^\text{ff})}$ of order 2, $\lVert \boldsymbol{v}^\text{ff}_h - \boldsymbol{v}^\text{ff} \rVert_{H^1(\Omega^\text{ff})}$ of order 1, $\lVert p^\text{ff}_h - p^\text{ff} \rVert_{L^2(\Omega^\text{ff})}$ of order $1.5$ and $\lVert p^\text{pm}_h - p^\text{pm} \rVert_{L^2(\Omega^\text{pm})}$ of order 2.
 - Staggered: order 2 in the discrete norm $\lVert \cdot \rVert_{L^2_h}$ at the degrees of freedom (see the convergence studies); $\lVert p^\text{ff}_h - p^\text{ff} \rVert_{L^2_h(\Omega^\text{ff})}$ ($1.83$ to $1.88$) is limited near the corners where Dirichlet walls meet.
 - $\mathbb{P}^\text{hy}_{2}\times\mathbb{P}^\text{fv}_{1} / \mathbb{P}^\text{fv}_{1}$ reproduces the analytical solution exactly, which is why the other higher-order schemes are not considered here.
+
+## Convergence Studies {#benchmark-ffpm-convergence-studies}
+
+The grids have $40 \times 40$ (staggered and $\mathbb{P}_{1+b}$), $20 \times 20$ ($\mathbb{P}_{2}$) and $10 \times 10$
+($\mathbb{P}_{3}$) cells per subdomain and are refined three times. The figures show the errors on all four grids over
+the largest element diameter $h$ of the free-flow grid. The tables give the largest and smallest error over the
+four grids and the rate $\log(e_{3}/e_{4})/\log(h_{3}/h_{4})$ between the two finest grids only, not a mean over all
+grids.
+
+The staggered grid scheme gives its errors $e_i$ only at the degrees of freedom, the cell centers for the pressures
+and the face centers for the velocity components, with control volumes $V_i$. Its rates, marked with \*, are
+therefore those of the discrete norm $\lVert e \rVert_{L^2_h} = \left(\sum_i |V_i|\, e_i^2\right)^{1/2}$;
+it has no $H^1$ errors, and its velocity converges with order 2 in $\lVert \cdot \rVert_{L^2_h}$ in all cases. The
+figures show its pressure errors in this norm. They do not show the discretizations that reproduce the analytical
+solution exactly, whose errors vanish up to round-off; the tables mark them as exact.
+
+The hybrid $\mathbb{P}^\text{hy}_{3}$ velocity is paired with a $\mathbb{P}^\text{hy}_{3}$ porous-medium pressure: a
+$\mathbb{P}^\text{hy}_{2}$ pressure converges only with order 2 in $L^2$, and through the interface conditions it limits the
+free flow as well, to rates of 1.95 to 2.06 between the two finest grids in the Rybak, Navier-Stokes and second Shiue
+cases; in the first Shiue example they still decrease (2.68 for the velocity, 2.51 for the pressure).
+
+### Shiue Examples {#benchmark-ffpm-shiue}
+
+Example 1 @cite Shiue2018, with Dirichlet conditions on the outer boundaries:
+
+$$\boldsymbol{v}^\text{ff} = \begin{pmatrix} -\frac{1}{\pi}e^y\sin(\pi x) \\ (e^y - e)\cos(\pi x) \end{pmatrix}, \qquad p^\text{ff} = 2e^y\cos(\pi x), \qquad p^\text{pm} = (e^y - ye)\cos(\pi x).$$
+
+![Convergence for Shiue example 1](ffpm_shiue1_convergence.svg){html: width=100%}
+
+| Discretization | $\lVert \boldsymbol{v}^\text{ff}_h - \boldsymbol{v}^\text{ff} \rVert_{H^1(\Omega^\text{ff})}$ ||| $\lVert p^\text{ff}_h - p^\text{ff} \rVert_{L^2(\Omega^\text{ff})}$ ||| $\lVert p^\text{pm}_h - p^\text{pm} \rVert_{L^2(\Omega^\text{pm})}$ |||
+|:--|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| | max | min | rate | max | min | rate | max | min | rate |
+| staggered / TPFA | – | – | – | 1.6e-2\* | 4.0e-4\* | 1.83\* | 1.5e-4\* | 2.4e-6\* | 2.00\* |
+| $\mathbb{P}^\text{fv}_{1+b}\times\mathbb{P}^\text{fv}_{1} / \mathbb{P}^\text{fv}_{1}$ | 2.1e-1 | 2.7e-2 | 1.00 | 4.6e-2 | 1.9e-3 | 1.52 | 2.4e-4 | 3.8e-6 | 2.00 |
+| $\mathbb{P}^\text{hy}_{1+b}\times\mathbb{P}^\text{fv}_{1} / \mathbb{P}^\text{fv}_{1}$ | 2.1e-1 | 2.7e-2 | 1.00 | 5.2e-2 | 2.1e-3 | 1.52 | 2.4e-4 | 3.8e-6 | 2.00 |
+| $\mathbb{P}^\text{hy}_{2}\times\mathbb{P}^\text{fv}_{1} / \mathbb{P}^\text{fv}_{1}$ | 9.8e-3 | 1.5e-4 | 2.00 | 1.4e-2 | 2.1e-4 | 2.00 | 9.8e-4 | 1.5e-5 | 2.00 |
+| $\mathbb{P}^\text{fe}_{2}\times\mathbb{P}^\text{fv}_{1} / \mathbb{P}^\text{fv}_{1}$ | 9.4e-3 | 1.5e-4 | 2.00 | 8.1e-3 | 1.1e-4 | 2.01 | 9.7e-4 | 1.5e-5 | 2.00 |
+| $\mathbb{P}^\text{fe}_{2}\times\mathbb{P}^\text{fe}_{1} / \mathbb{P}^\text{fe}_{1}$ | 9.3e-3 | 1.5e-4 | 2.00 | 7.5e-3 | 1.1e-4 | 2.00 | 1.1e-3 | 1.7e-5 | 2.00 |
+| $\mathbb{P}^\text{hy}_{3}\times\mathbb{P}^\text{hy}_{2} / \mathbb{P}^\text{hy}_{3}$ | 1.2e-3 | 2.4e-6 | 3.00 | 1.3e-3 | 2.6e-6 | 3.00 | 2.4e-6 | 5.8e-10 | 4.00 |
+| $\mathbb{P}^\text{fe}_{3}\times\mathbb{P}^\text{fe}_{2} / \mathbb{P}^\text{fe}_{3}$ | 1.2e-3 | 2.4e-6 | 3.00 | 1.3e-3 | 2.6e-6 | 3.00 | 2.3e-6 | 5.5e-10 | 4.00 |
+
+Example 2, without sources, with stress and normal Darcy flux at $x = 0$ and Dirichlet conditions elsewhere:
+
+$$\boldsymbol{v}^\text{ff} = \begin{pmatrix} (y - 1)^2 + x(y - 1) + 3x - 1 \\ x(x - 1) - \frac{1}{2}(y - 1)^2 - 3y + 1 \end{pmatrix}, \qquad p^\text{ff} = 2x + y - 1, \qquad p^\text{pm} = x(1 - x)(y - 1) + \frac{1}{3}(y - 1)^3 + 2x + 2y + 4.$$
+
+![Convergence for Shiue example 2](ffpm_shiue2_convergence.svg){html: width=100%}
+
+| Discretization | $\lVert \boldsymbol{v}^\text{ff}_h - \boldsymbol{v}^\text{ff} \rVert_{H^1(\Omega^\text{ff})}$ ||| $\lVert p^\text{ff}_h - p^\text{ff} \rVert_{L^2(\Omega^\text{ff})}$ ||| $\lVert p^\text{pm}_h - p^\text{pm} \rVert_{L^2(\Omega^\text{pm})}$ |||
+|:--|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| | max | min | rate | max | min | rate | max | min | rate |
+| staggered / TPFA | – | – | – | 1.5e-3\* | 3.0e-5\* | 1.89\* | 6.5e-5\* | 1.0e-6\* | 2.00\* |
+| $\mathbb{P}^\text{fv}_{1+b}\times\mathbb{P}^\text{fv}_{1} / \mathbb{P}^\text{fv}_{1}$ | 2.9e-2 | 3.6e-3 | 1.00 | 3.7e-3 | 1.6e-4 | 1.50 | 8.3e-5 | 1.3e-6 | 2.00 |
+| $\mathbb{P}^\text{hy}_{1+b}\times\mathbb{P}^\text{fv}_{1} / \mathbb{P}^\text{fv}_{1}$ | 2.9e-2 | 3.6e-3 | 1.00 | 4.3e-3 | 1.9e-4 | 1.50 | 8.3e-5 | 1.3e-6 | 2.00 |
+| $\mathbb{P}^\text{hy}_{2}\times\mathbb{P}^\text{fv}_{1} / \mathbb{P}^\text{fv}_{1}$ | 1.1e-4 | 1.7e-6 | 1.99 | 9.9e-5 | 1.6e-6 | 2.00 | 2.5e-4 | 3.9e-6 | 2.00 |
+| $\mathbb{P}^\text{fe}_{2}\times\mathbb{P}^\text{fv}_{1} / \mathbb{P}^\text{fv}_{1}$ | 1.1e-4 | 1.7e-6 | 2.00 | 9.9e-5 | 1.6e-6 | 2.00 | 2.5e-4 | 3.9e-6 | 2.00 |
+| $\mathbb{P}^\text{fe}_{2}\times\mathbb{P}^\text{fe}_{1} / \mathbb{P}^\text{fe}_{1}$ | 1.4e-4 | 2.3e-6 | 2.00 | 1.2e-4 | 2.0e-6 | 2.00 | 2.7e-4 | 4.2e-6 | 2.00 |
+| $\mathbb{P}^\text{hy}_{3}\times\mathbb{P}^\text{hy}_{2} / \mathbb{P}^\text{hy}_{3}$ | 2.6e-12 | 7.1e-14 | exact | 5.5e-12 | 1.3e-13 | exact | 3.7e-15 | 1.9e-15 | exact |
+| $\mathbb{P}^\text{fe}_{3}\times\mathbb{P}^\text{fe}_{2} / \mathbb{P}^\text{fe}_{3}$ | 4.5e-13 | 5.1e-14 | exact | 3.1e-13 | 3.2e-14 | exact | 2.8e-15 | 1.5e-15 | exact |
+
+- The staggered free-flow pressure is limited near the corners where Dirichlet walls meet.
