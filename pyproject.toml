@@ -73,6 +73,8 @@ BUILD_SHARED_LIBS = "ON"
 DUNE_ENABLE_PYTHONBINDINGS = "ON"
 CMAKE_DISABLE_FIND_PACKAGE_LATEX = "TRUE"
 CMAKE_DISABLE_FIND_PACKAGE_Doxygen = "TRUE"
+# an installed Kokkos may require OpenMP, which e.g. Apple clang lacks
+CMAKE_DISABLE_FIND_PACKAGE_Kokkos = "TRUE"
 
 [tool.black]
 line-length = 100

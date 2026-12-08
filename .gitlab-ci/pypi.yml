@@ -7,6 +7,8 @@
 # python-3.11.0rc1 or python-3.11.0, uploads that version. Both build the source distribution,
 # install it with the Dune modules from PyPI in an image without Dune, run Python tests against
 # the installed package and upload it. The tags python-* should be protected.
+# The source distribution requires every Dune module, also those of the extras, in the newest
+# version that all of them have on PyPI, so that DuMux is built and run with the same Dune.
 # The package requires MPI (through mpi4py), so the test job installs OpenMPI.
 # Required CI/CD variables:
 # PYPI_API_TOKEN: API token for the project on the package index (masked, protected).
@@ -25,9 +27,10 @@ pypi sdist:
   script:
     - |
       if [ -n "$CI_COMMIT_TAG" ]; then
-        python3 .gitlab-ci/pypiversion.py "$CI_COMMIT_TAG" --write
+        python3 .gitlab-ci/pypiversion.py "$CI_COMMIT_TAG" --pin-dune --write
       else
-        python3 .gitlab-ci/pypiversion.py --next --repository "${PYPI_REPOSITORY:-pypi}" --write
+        python3 .gitlab-ci/pypiversion.py --next --repository "${PYPI_REPOSITORY:-pypi}" \
+          --pin-dune --write
       fi
     - python3 -m pip install build twine
     - python3 -m build --sdist --outdir dist

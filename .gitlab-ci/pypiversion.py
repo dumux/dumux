@@ -11,6 +11,12 @@ snapshot on the package index (--next). A release X.Y is uploaded under the vers
 (python-<version>): X.Y.0rcN, X.Y.N or X.Y.N.postM. Versions are in the normalized form of PEP 440
 under which PyPI lists them. With --write, the version replaces the version rule in pyproject.toml,
 so that the source distribution and every wheel built from it carry it.
+
+With --pin-dune, every Dune module in pyproject.toml, also those of the extras, is required in the
+newest version that all of them have on PyPI, for the build and at run time. Dune uploads its
+modules in batches of one version. Without the pin, pip's isolated build environment takes the
+newest Dune while the installation may keep or resolve an older one, and DuMux runs with another
+Dune than it was compiled against.
 """
 
 import argparse
@@ -53,19 +59,74 @@ def nextSnapshot(versions, major, minor):
     return f"{major}.{minor}.0.dev{latest + 1}"
 
 
-def indexVersions(repository):
-    """The versions of DuMux on the package index (Simple API), none if the project is missing"""
+def simpleIndex(repository, project):
+    """The page of a project in the Simple API of a package index, None if the project is missing"""
     request = urllib.request.Request(
-        f"{INDEXES[repository]}/simple/{PROJECT}/",
+        f"{INDEXES[repository]}/simple/{project}/",
         headers={"Accept": "application/vnd.pypi.simple.v1+json"},
     )
     try:
         with urllib.request.urlopen(request, timeout=60) as response:
-            return json.load(response)["versions"]
+            return json.load(response)
     except urllib.error.HTTPError as error:
         if error.code == 404:
-            return []
+            return None
         raise
+
+
+def indexVersions(repository):
+    """The versions of DuMux on the package index, none if the project is missing"""
+    page = simpleIndex(repository, PROJECT)
+    return page["versions"] if page else []
+
+
+def duneModules(pyproject):
+    """The Dune modules that pyproject.toml requires"""
+    return sorted(set(re.findall(r'"(dune-[a-z]+)(?:\s*[<>=!~][^"]*)?"', pyproject)))
+
+
+def releases(page, module):
+    """The versions of a module with a file that is not yanked, only those of numbers and dots"""
+    name = re.sub(r"[-_.]+", "[-_.]", module)
+    pattern = rf"(?i){name}-([0-9]+(?:\.[0-9]+)*)(?:\.tar\.gz|\.zip|-[^-]+-[^-]+-[^-]+\.whl)"
+    matches = [re.fullmatch(pattern, f["filename"]) for f in page["files"] if not f.get("yanked")]
+    return {m.group(1) for m in matches if m}
+
+
+def newestBatch(versions):
+    """The newest version that every module has, given the versions of each module"""
+    common = set.intersection(*versions.values())
+    if not common:
+        raise ValueError(f"PyPI has no version that all of {', '.join(sorted(versions))} have")
+    return max(common, key=lambda v: tuple(int(n) for n in v.split(".")))
+
+
+def duneBatch(modules):
+    """The newest version that every one of the modules has on PyPI"""
+    pages = {module: simpleIndex("pypi", module) for module in modules}
+    missing = [module for module, page in pages.items() if page is None]
+    if missing:
+        raise ValueError(f"PyPI has no {', '.join(missing)}")
+    return newestBatch({module: releases(page, module) for module, page in pages.items()})
+
+
+def pinDune(pyproject, version):
+    """pyproject.toml with every Dune module required in the given version"""
+    text, count = re.subn(r'"(dune-[a-z]+)(?:\s*[<>=!~][^"]*)?"', rf'"\g<1>=={version}"', pyproject)
+    if count == 0:
+        raise ValueError("pyproject.toml requires no Dune module")
+    return text
+
+
+def prepare(pyproject, version, pin):
+    """pyproject.toml with the version and, if pin, the Dune batch, and that batch"""
+    text, count = re.subn(r'(?m)^result = ".*"$', f'result = "{version}"', pyproject)
+    if count != 1:
+        raise ValueError("pyproject.toml has no single version rule 'result = ...' to replace")
+    if not pin:
+        return text, None
+    batch = duneBatch(duneModules(text))
+    return pinDune(text, batch), batch
 
 
 def main():
@@ -73,6 +134,7 @@ def main():
     parser.add_argument("tag", nargs="?", help="the version of a release, may start with python-")
     parser.add_argument("--next", action="store_true", help="the next snapshot on the index")
     parser.add_argument("--repository", choices=INDEXES, default="pypi", help="index for --next")
+    parser.add_argument("--pin-dune", action="store_true", help="require one batch of Dune")
     parser.add_argument("--write", action="store_true", help="write it into pyproject.toml")
     parser.add_argument("--root", default=".", help="the top-level folder of DuMux")
     args = parser.parse_args()
@@ -101,15 +163,17 @@ def main():
                 f" {major}.{minor}.0rcN, {major}.{minor}.N or {major}.{minor}.N.postM"
             )
 
-    if args.write:
+    if args.write or args.pin_dune:
         pyproject = root / "pyproject.toml"
-        text, count = re.subn(
-            r'(?m)^result = ".*"$', f'result = "{version}"', pyproject.read_text(encoding="utf-8")
-        )
-        if count != 1:
-            sys.exit("pyproject.toml has no single version rule 'result = ...' to replace")
-        pyproject.write_text(text, encoding="utf-8")
+        try:
+            text, batch = prepare(pyproject.read_text(encoding="utf-8"), version, args.pin_dune)
+        except ValueError as error:
+            sys.exit(str(error))
+        if args.write:
+            pyproject.write_text(text, encoding="utf-8")
     print(version)
+    if args.pin_dune:
+        print(f"Dune {batch}")
 
 
 if __name__ == "__main__":
