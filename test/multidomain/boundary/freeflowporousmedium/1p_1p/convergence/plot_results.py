@@ -7,7 +7,7 @@ element and finite element discretizations.
 Usage (run from the test directory in the build tree):
   python3 plot_results.py [--outdir <directory>] [--cases <case> ...] [--plot-only]
 
-The cases are beaversjoseph, shiue1 and shiue2 (default: all). Unless --plot-only
+The cases are beaversjoseph, shiue1, shiue2, rybak and rybak_bj (default: all). Unless --plot-only
 is given, runs the simulations and prints the errors and convergence rates of each discretization as Markdown tables.
 For the Beavers-Joseph channel, writes beaversjoseph_profile.svg/.pdf (velocity profiles of selected discretizations
 on their coarsest grids and their relative deviation from the analytical solution, per slip condition), and for the
@@ -81,6 +81,10 @@ CASES = {
                " -Darcy.Problem.BoundaryConditions Dirichlet -FreeFlow.Problem.BoundaryConditions Dirichlet", True),
     "shiue2": ("Shiue example 2", "-Problem.TestCase ShiueExampleTwo"
                " -Darcy.Problem.BoundaryConditions Mixed -FreeFlow.Problem.BoundaryConditions Mixed", True),
+    "rybak": ("Rybak, BJS", "-Problem.TestCase Rybak"
+              " -Darcy.Problem.BoundaryConditions Neumann -FreeFlow.Problem.BoundaryConditions Stress", True),
+    "rybak_bj": ("Rybak, BJ", "-Problem.TestCase Rybak -FreeFlow.Problem.SlipCondition BJ"
+                 " -Darcy.Problem.BoundaryConditions Dirichlet -FreeFlow.Problem.BoundaryConditions Dirichlet", False),
 }
 
 

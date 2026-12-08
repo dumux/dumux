@@ -111,3 +111,44 @@ $$\boldsymbol{v}^\text{ff} = \begin{pmatrix} (y - 1)^2 + x(y - 1) + 3x - 1 \\ x(
 | $\mathbb{P}^\text{fe}_{3}\times\mathbb{P}^\text{fe}_{2} / \mathbb{P}^\text{fe}_{3}$ | 4.5e-13 | 5.1e-14 | exact | 3.1e-13 | 3.2e-14 | exact | 2.8e-15 | 1.5e-15 | exact |
 
 - The staggered free-flow pressure is limited near the corners where Dirichlet walls meet.
+
+### Rybak Case {#benchmark-ffpm-rybak}
+
+The solution of Rybak et al. @cite Rybak2015, with $\beta_\text{BJ} = \alpha/\sqrt{K}$ for BJ and $\beta_\text{BJ} = 0$ for BJS:
+
+$$\boldsymbol{v}^\text{ff} = \begin{pmatrix} -\cos(\pi x)\sin(\pi y) + \frac{\pi\beta_\text{BJ}}{2}(y - 1)(2 - y)\cos(\pi x) \\ \sin(\pi x)\cos(\pi y) \end{pmatrix}, \qquad p^\text{ff} = \frac{1}{2}y\sin(\pi x), \qquad p^\text{pm} = \frac{1}{2}y^2\sin(\pi x).$$
+
+With BJS, all outer boundaries have the stress and the normal Darcy flux:
+
+![Convergence for the Rybak case with the BJS condition](ffpm_rybak_convergence.svg){html: width=100%}
+
+| Discretization | $\lVert \boldsymbol{v}^\text{ff}_h - \boldsymbol{v}^\text{ff} \rVert_{H^1(\Omega^\text{ff})}$ ||| $\lVert p^\text{ff}_h - p^\text{ff} \rVert_{L^2(\Omega^\text{ff})}$ ||| $\lVert p^\text{pm}_h - p^\text{pm} \rVert_{L^2(\Omega^\text{pm})}$ |||
+|:--|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| | max | min | rate | max | min | rate | max | min | rate |
+| staggered / TPFA | – | – | – | 8.1e-5\* | 1.3e-6\* | 2.00\* | 3.2e-5\* | 5.0e-7\* | 2.00\* |
+| $\mathbb{P}^\text{fv}_{1+b}\times\mathbb{P}^\text{fv}_{1} / \mathbb{P}^\text{fv}_{1}$ | 1.2e-1 | 1.5e-2 | 1.00 | 1.4e-2 | 6.0e-4 | 1.51 | 8.3e-4 | 1.3e-5 | 2.00 |
+| $\mathbb{P}^\text{hy}_{1+b}\times\mathbb{P}^\text{fv}_{1} / \mathbb{P}^\text{fv}_{1}$ | 1.2e-1 | 1.5e-2 | 1.00 | 2.0e-2 | 8.7e-4 | 1.50 | 9.4e-4 | 1.5e-5 | 2.00 |
+| $\mathbb{P}^\text{hy}_{2}\times\mathbb{P}^\text{fv}_{1} / \mathbb{P}^\text{fv}_{1}$ | 3.8e-1 | 5.9e-3 | 2.00 | 8.1e-3 | 1.3e-4 | 1.99 | 8.7e-3 | 1.4e-4 | 2.00 |
+| $\mathbb{P}^\text{fe}_{2}\times\mathbb{P}^\text{fv}_{1} / \mathbb{P}^\text{fv}_{1}$ | 9.3e-3 | 1.5e-4 | 2.00 | 6.6e-4 | 1.0e-5 | 2.00 | 5.6e-4 | 8.8e-6 | 2.00 |
+| $\mathbb{P}^\text{fe}_{2}\times\mathbb{P}^\text{fe}_{1} / \mathbb{P}^\text{fe}_{1}$ | 8.8e-3 | 1.4e-4 | 2.00 | 7.4e-4 | 1.1e-5 | 2.00 | 6.5e-4 | 1.0e-5 | 2.00 |
+| $\mathbb{P}^\text{hy}_{3}\times\mathbb{P}^\text{hy}_{2} / \mathbb{P}^\text{hy}_{3}$ | 1.5e-3 | 2.3e-6 | 3.02 | 1.2e-4 | 2.0e-7 | 3.02 | 2.1e-5 | 5.3e-9 | 4.00 |
+| $\mathbb{P}^\text{fe}_{3}\times\mathbb{P}^\text{fe}_{2} / \mathbb{P}^\text{fe}_{3}$ | 1.2e-3 | 2.3e-6 | 3.00 | 1.1e-4 | 2.0e-7 | 3.00 | 1.1e-6 | 2.7e-10 | 4.00 |
+
+With BJ, all outer boundaries have Dirichlet conditions:
+
+![Convergence for the Rybak case with the BJ condition](ffpm_rybak_bj_convergence.svg){html: width=100%}
+
+| Discretization | $\lVert \boldsymbol{v}^\text{ff}_h - \boldsymbol{v}^\text{ff} \rVert_{H^1(\Omega^\text{ff})}$ ||| $\lVert p^\text{ff}_h - p^\text{ff} \rVert_{L^2(\Omega^\text{ff})}$ ||| $\lVert p^\text{pm}_h - p^\text{pm} \rVert_{L^2(\Omega^\text{pm})}$ |||
+|:--|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| | max | min | rate | max | min | rate | max | min | rate |
+| $\mathbb{P}^\text{fv}_{1+b}\times\mathbb{P}^\text{fv}_{1} / \mathbb{P}^\text{fv}_{1}$ | 1.4e-1 | 1.8e-2 | 1.00 | 1.8e-2 | 7.4e-4 | 1.51 | 2.3e-4 | 3.5e-6 | 2.00 |
+| $\mathbb{P}^\text{hy}_{1+b}\times\mathbb{P}^\text{fv}_{1} / \mathbb{P}^\text{fv}_{1}$ | 1.4e-1 | 1.8e-2 | 1.00 | 2.5e-2 | 1.1e-3 | 1.51 | 2.3e-4 | 3.5e-6 | 2.00 |
+| $\mathbb{P}^\text{hy}_{2}\times\mathbb{P}^\text{fv}_{1} / \mathbb{P}^\text{fv}_{1}$ | 1.1e-2 | 1.7e-4 | 2.00 | 1.5e-2 | 2.5e-4 | 1.99 | 5.5e-4 | 8.6e-6 | 2.00 |
+| $\mathbb{P}^\text{fe}_{2}\times\mathbb{P}^\text{fv}_{1} / \mathbb{P}^\text{fv}_{1}$ | 9.2e-3 | 1.4e-4 | 2.00 | 1.6e-3 | 2.2e-5 | 2.02 | 5.6e-4 | 8.8e-6 | 2.00 |
+| $\mathbb{P}^\text{fe}_{2}\times\mathbb{P}^\text{fe}_{1} / \mathbb{P}^\text{fe}_{1}$ | 9.2e-3 | 1.4e-4 | 2.00 | 1.9e-3 | 2.8e-5 | 2.01 | 7.1e-4 | 1.1e-5 | 2.00 |
+| $\mathbb{P}^\text{hy}_{3}\times\mathbb{P}^\text{hy}_{2} / \mathbb{P}^\text{hy}_{3}$ | 1.4e-3 | 2.7e-6 | 3.00 | 3.3e-4 | 2.9e-7 | 3.31 | 1.2e-6 | 3.0e-10 | 4.00 |
+| $\mathbb{P}^\text{fe}_{3}\times\mathbb{P}^\text{fe}_{2} / \mathbb{P}^\text{fe}_{3}$ | 1.4e-3 | 2.7e-6 | 3.00 | 4.1e-4 | 3.4e-7 | 3.36 | 1.1e-6 | 2.7e-10 | 4.00 |
+
+- With stress on all outer free-flow boundaries, a rigid rotation of the free flow is held only by the Darcy flux; it gives $\mathbb{P}^\text{hy}_{2}\times\mathbb{P}^\text{fv}_{1} / \mathbb{P}^\text{fv}_{1}$ $40$ times the $\lVert \boldsymbol{v}^\text{ff}_h - \boldsymbol{v}^\text{ff} \rVert_{H^1(\Omega^\text{ff})}$ of $\mathbb{P}^\text{fe}_{2}\times\mathbb{P}^\text{fv}_{1} / \mathbb{P}^\text{fv}_{1}$.
+- The hybrid pressure errors are up to $15$ times larger than the finite element ones in the $L^2$ norms: a smooth error, visible because the pressure is small compared with the viscous force.
+- With BJ, the slip condition uses the discrete Darcy velocity $-\frac{\boldsymbol{K}}{\mu}\nabla p^\text{pm}_h$, which a $\mathbb{P}_1$ pressure gives only to first order; the tabulated norms still converge with the orders of the free-flow spaces.
