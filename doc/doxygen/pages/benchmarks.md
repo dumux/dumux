@@ -39,6 +39,7 @@ for more information.
 | Image | Benchmark description | Topics | Comment |
 |:----------:|:----------:|:---------|:---------|
 | ![beavers-joseph](beaversjoseph_profile.svg) | @ref benchmark-ffpm-beavers-joseph "↗️ Beavers-Joseph Channel" | 2D, Stokes-Darcy coupling, @ref FreeFlowPorousMediumCoupling, @ref NavierStokesModel, @ref OnePModel, @ref PQ1BubbleDiscretization, @ref PQ2Discretization, @ref PQ3Discretization, @ref BoxDiscretization, @ref FaceCenteredStaggeredDiscretization, @ref CCTpfaDiscretization | Pressure-driven channel flow above a porous block with the Beavers-Joseph and the Beavers-Joseph-Saffman slip condition @cite BeaversJoseph1967 @cite Saffman1971; second-order convergence of the PQ1-bubble velocity in the L2 norm towards the analytical solution, exact up to round-off for velocity spaces of second and higher order |
+| ![shiue](ffpm_shiue1_convergence.svg) | @ref benchmark-ffpm-shiue "↗️ Shiue Examples" | 2D, Stokes-Darcy coupling, @ref FreeFlowPorousMediumCoupling, @ref NavierStokesModel, @ref OnePModel, @ref PQ1BubbleDiscretization, @ref PQ2Discretization, @ref PQ3Discretization, @ref BoxDiscretization, @ref FaceCenteredStaggeredDiscretization, @ref CCTpfaDiscretization | Two manufactured Stokes-Darcy solutions with Dirichlet and mixed boundary conditions @cite Shiue2018; convergence rates of all discretizations, exact up to round-off for the third-order spaces in example 2 |
 
 ## Shallow water benchmarks {#shallow-water-benchmarks}
 
