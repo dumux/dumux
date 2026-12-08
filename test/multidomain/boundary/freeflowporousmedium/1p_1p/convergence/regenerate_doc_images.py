@@ -32,7 +32,7 @@ subprocess.check_call(["make", *executables], cwd=test_build_dir)
 subprocess.check_call([sys.executable, os.path.join(script_dir, "plot_results.py")], cwd=test_build_dir)
 subprocess.check_call([sys.executable, os.path.join(script_dir, "plot_setup.py")], cwd=test_build_dir)
 
-cases = ["shiue1", "shiue2", "rybak", "rybak_bj"]
+cases = ["shiue1", "shiue2", "rybak", "rybak_bj", "navierstokes"]
 images = (["ffpm_convergence_setup.svg", "beaversjoseph_profile.svg"]
           + [f"ffpm_{case}_convergence.svg" for case in cases])
 for image in images:
