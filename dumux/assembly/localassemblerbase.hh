@@ -191,7 +191,6 @@ public:
         // get some references for convenience
         const auto& element = this->element();
         const auto& curSol = this->curSol();
-        const auto& prevSol = this->assembler().prevSol();
         auto&& elemDisc = this->elemDisc();
         auto&& curElemVars = this->curElemVars();
         auto&& prevElemVars = this->prevElemVars();
@@ -208,7 +207,7 @@ public:
         else
         {
             curElemVars.bindElement(element, elemDisc, curSol);
-            prevElemVars.bind(element, elemDisc, prevSol);
+            prevElemVars.bind(element, elemDisc, this->assembler().prevSol());
         }
     }
 
