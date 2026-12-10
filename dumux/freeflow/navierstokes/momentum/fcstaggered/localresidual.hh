@@ -13,6 +13,7 @@
 #define DUMUX_NAVIERSTOKES_MOMENTUM_FCSTAGGERED_LOCAL_RESIDUAL_HH
 
 #include <dumux/common/numeqvector.hh>
+#include <dumux/common/parameters.hh>
 #include <dumux/common/properties.hh>
 #include <dumux/discretization/extrusion.hh>
 #include <dumux/discretization/method.hh>
@@ -95,7 +96,8 @@ public:
      * \param scv The sub-control volume over which we integrate the source term
      * \note This is the default implementation for all models as sources are computed
      *       in the user interface of the problem
-     *
+     * \note With a rotational extrusion in 2D, the radial momentum balance contains additional
+     *       source terms from the cylindrical coordinates, see \cite Ferziger2020 (Chapter 9.9, Eq. (9.81)).
      */
     NumEqVector computeSource(const Problem& problem,
                               const Element& element,
@@ -106,9 +108,7 @@ public:
         NumEqVector source = ParentType::computeSource(problem, element, fvGeometry, elemVolVars, scv);
         source += problem.gravity()[scv.dofAxis()] * problem.density(element, scv);
 
-        // Axisymmetric problems in 2D feature an extra source terms arising from the transformation to cylindrical coordinates.
-        // See Ferziger/Peric: Computational methods for fluid dynamics chapter 8.
-        // https://doi.org/10.1007/978-3-540-68228-8 (page 301)
+        // Axisymmetric problems in 2D: additional source terms from the cylindrical coordinates
         if constexpr (dim == 2 && isRotationalExtrusion<Extrusion>)
         {
             if (scv.dofAxis() == Extrusion::radialAxis)
@@ -116,8 +116,11 @@ public:
                 const auto r = scv.center()[scv.dofAxis()];
                 const auto& scvf = (*scvfs(fvGeometry, scv).begin()); // the frontal scvf belonging to the scv
 
-                // Velocity term
-                source -= 2.0*problem.effectiveViscosity(element, fvGeometry, scvf) * elemVolVars[scv].velocity() / (r*r);
+                // the hoop stress is 2 mu u_r/r for the symmetrized and mu u_r/r for the unsymmetrized velocity gradient
+                static const bool enableUnsymmetrizedVelocityGradient
+                    = getParamFromGroup<bool>(problem.paramGroup(), "FreeFlow.EnableUnsymmetrizedVelocityGradient", false);
+                const Scalar hoopStressFactor = enableUnsymmetrizedVelocityGradient ? 1.0 : 2.0;
+                source -= hoopStressFactor*problem.effectiveViscosity(element, fvGeometry, scvf) * elemVolVars[scv].velocity() / (r*r);
 
                 // Pressure term (needed because we incorporate pressure in terms of a surface integral).
                  // grad(p) becomes div(pI) + (p/r)*n_r in cylindrical coordinates. The second term

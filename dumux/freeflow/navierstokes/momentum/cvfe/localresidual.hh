@@ -15,6 +15,7 @@
 #include <dune/common/hybridutilities.hh>
 #include <dune/geometry/quadraturerules.hh>
 
+#include <dumux/common/parameters.hh>
 #include <dumux/common/properties.hh>
 #include <dumux/common/numeqvector.hh>
 #include <dumux/common/concepts/variables_.hh>
@@ -148,7 +149,8 @@ public:
      * \param elemDisc The finite-volume geometry of the element
      * \param elemVars The variables for all local dofs of the element
      * \param scv The sub-control volume over which we integrate the source term
-     *
+     * \note With a rotational extrusion in 2D, the radial momentum balance contains additional
+     *       source terms from the cylindrical coordinates, see \cite Ferziger2020 (Chapter 9.9, Eq. (9.81)).
      */
     NumEqVector computeSource(const Problem& problem,
                               const Element& element,
@@ -175,19 +177,17 @@ public:
         const auto& data = ipData(elemDisc, scv);
         source +=  problem.density(element, elemDisc, data) * problem.gravity();
 
-        // Axisymmetric problems in 2D feature an extra source term arising from the transformation to cylindrical coordinates.
-        // See Ferziger/Peric: Computational methods for Fluid Dynamics (2020)
-        // https://doi.org/10.1007/978-3-319-99693-6
-        // Chapter 9.9 and Eq. (9.81) and comment on finite volume methods
+        // Axisymmetric problems in 2D: additional source terms from the cylindrical coordinates
         if constexpr (dim == 2 && isRotationalExtrusion<Extrusion>)
         {
             // the radius with respect to the rotation axis
-            const auto& gridDiscretization = Dumux::gridDiscretization(elemDisc);
-            const auto r = scv.center()[Extrusion::radialAxis] - gridDiscretization.bBoxMin()[Extrusion::radialAxis];
+            const auto r = scv.center()[Extrusion::radialAxis];
 
-            // The velocity term is new with respect to Cartesian coordinates and handled below as a source term
-            // It only enters the balance of the momentum balance in radial direction
-            source[Extrusion::radialAxis] += -2.0*problem.effectiveViscosity(element, elemDisc, data)
+            // the hoop stress is 2 mu u_r/r for the symmetrized and mu u_r/r for the unsymmetrized velocity gradient
+            static const bool enableUnsymmetrizedVelocityGradient
+                = getParamFromGroup<bool>(problem.paramGroup(), "FreeFlow.EnableUnsymmetrizedVelocityGradient", false);
+            const Scalar hoopStressFactor = enableUnsymmetrizedVelocityGradient ? 1.0 : 2.0;
+            source[Extrusion::radialAxis] -= hoopStressFactor*problem.effectiveViscosity(element, elemDisc, data)
                 * elemVars[scv].velocity(Extrusion::radialAxis) / (r*r);
 
             // Pressure term (needed because we incorporate pressure in terms of a surface integral).
