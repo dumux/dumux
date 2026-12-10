@@ -1,0 +1,23 @@
+[Grid]
+LowerLeft = 0 -0.5
+UpperRight = 1 0.5
+Cells = 4 4
+
+[Problem]
+Name = test_hyperelastic_rotationalextrusion_patch_pq2fe
+RadialStrain = 1e-2
+AxialStrain = -5e-3
+Tolerance = 1e-9
+
+[SpatialParams]
+YoungsModulus = 1e6
+PoissonRatio = 0.3
+
+[Newton]
+EnableShiftCriterion = false
+EnableResidualCriterion = true
+ResidualReduction = 1e-8
+Verbosity = 1
+
+[Assembly]
+NumericDifference.BaseEpsilon = 1e-8

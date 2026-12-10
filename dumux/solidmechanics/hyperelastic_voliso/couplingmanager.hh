@@ -16,7 +16,8 @@
  *   evaluates \f$ p_s \f$ at an interpolation point from the stored pressure solution.
  *   Called by the momentum residual.
  * - `deformationGradient(elemDisc, ipData)`:
- *   evaluates \f$ \mathbf{F} \f$ at an interpolation point from the stored displacement solution.
+ *   evaluates \f$ \mathbf{F} \f$ at an interpolation point from the stored displacement solution,
+ *   3x3 with the hoop stretch \f$ 1 + d_R/R \f$ as entry (2, 2) for a rotational extrusion of a 2D grid.
  *   Called by the pressure residual.
  */
 #ifndef DUMUX_SOLIDMECHANICS_HYPERELASTIC_VOLISO_COUPLING_MANAGER_HH
@@ -37,6 +38,7 @@
 #include <dumux/common/properties.hh>
 #include <dumux/discretization/evalsolution.hh>
 #include <dumux/discretization/elementsolution.hh>
+#include <dumux/discretization/extrusion.hh>
 #include <dumux/multidomain/assemblytraits.hh>
 #include <dumux/multidomain/couplingmanager.hh>
 #include <dumux/parallel/parallel_for.hh>
@@ -69,8 +71,14 @@ class HyperelasticVolIsoCouplingManager : public CouplingManager<MDTraits>
 
     using GlobalPosition = typename Element<0>::Geometry::GlobalCoordinate;
     using LocalPosition = typename Element<0>::Geometry::LocalCoordinate;
-    using Tensor = Dune::FieldMatrix<Scalar, GridView<0>::dimension, GridView<0>::dimension>;
     static constexpr int dim = GridView<0>::dimension;
+
+    using Extrusion = Extrusion_t<GridDiscretization<momIdx_>>;
+    static_assert(std::is_same_v<Extrusion, Extrusion_t<GridDiscretization<presIdx_>>>,
+                  "The momentum and the pressure subdomain need the same extrusion");
+    static constexpr bool isAxisymmetric = dim == 2 && isRotationalExtrusion<Extrusion>;
+    static constexpr int tensorSize = isAxisymmetric ? 3 : dim;
+    using Tensor = Dune::FieldMatrix<Scalar, tensorSize, tensorSize>;
 
 public:
     static constexpr auto momentumIdx = Dune::index_constant<momIdx_>();
@@ -121,7 +129,7 @@ public:
     {
         const auto& gridDisc = this->problem(momentumIdx).gridDiscretization();
         const auto elemDiscMom = localView(gridDisc).bindElement(elemDisc.element());
-        return computeF_(elemDisc.element(), ipData.local(), elemDiscMom);
+        return computeF_(elemDisc.element(), ipData.local(), ipData.global(), elemDiscMom);
     }
 
     void computeColorsForAssembly()
@@ -151,24 +159,37 @@ public:
 private:
     Tensor computeF_(const Element<presIdx_>& element,
                      const LocalPosition& ipLocal,
+                     const GlobalPosition& ipGlobal,
                      const ElementDiscretization<momIdx_>& elemDiscMom) const
     {
         const auto& geom = element.geometry();
         const auto& localBasis = elemDiscMom.feLocalBasis();
-        using ShapeJac = typename std::decay_t<decltype(localBasis)>::Traits::JacobianType;
-        std::vector<ShapeJac> shapeJac;
+        using LocalBasisTraits = typename std::decay_t<decltype(localBasis)>::Traits;
+        std::vector<typename LocalBasisTraits::JacobianType> shapeJac;
         localBasis.evaluateJacobian(ipLocal, shapeJac);
+        std::vector<typename LocalBasisTraits::RangeType> shapeValues;
+        if constexpr (isAxisymmetric)
+            localBasis.evaluateFunction(ipLocal, shapeValues);
         const auto jacInvT = geom.jacobianInverseTransposed(ipLocal);
 
+        const auto& displacement = this->curSol(momentumIdx);
         Tensor F(0.0);
         for (const auto& localDof : localDofs(elemDiscMom))
         {
             GlobalPosition gradN;
             jacInvT.mv(shapeJac[localDof.index()][0], gradN);
-            for (int d = 0; d < dim; ++d)
-                F[d].axpy(this->curSol(momentumIdx)[localDof.dofIndex()][d], gradN);
+            const auto& d = displacement[localDof.dofIndex()];
+            for (int i = 0; i < dim; ++i)
+                for (int j = 0; j < dim; ++j)
+                    F[i][j] += d[i]*gradN[j];
+            // Axisymmetric problems: the hoop stretch 1 + d_R/R is always F[2][2], the radial direction R is x or y
+            if constexpr (isAxisymmetric)
+                F[2][2] += shapeValues[localDof.index()][0]*d[Extrusion::radialAxis];
         }
-        for (int d = 0; d < dim; ++d) F[d][d] += 1.0;
+        if constexpr (isAxisymmetric)
+            F[2][2] /= ipGlobal[Extrusion::radialAxis];
+        for (int i = 0; i < tensorSize; ++i)
+            F[i][i] += 1.0;
         return F;
     }
 
