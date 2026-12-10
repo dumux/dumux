@@ -175,7 +175,6 @@ public:
         // get some references for convenience
         const auto& element = this->element();
         const auto& curSol = this->curSol();
-        const auto& prevSol = this->assembler().prevSol();
         auto&& fvGeometry = this->fvGeometry();
         auto&& curElemVolVars = this->curElemVolVars();
         auto&& prevElemVolVars = this->prevElemVolVars();
@@ -194,7 +193,7 @@ public:
         else
         {
             curElemVolVars.bindElement(element, fvGeometry, curSol);
-            prevElemVolVars.bind(element, fvGeometry, prevSol);
+            prevElemVolVars.bind(element, fvGeometry, this->assembler().prevSol());
             elemFluxVarsCache.bind(element, fvGeometry, prevElemVolVars);
         }
     }
