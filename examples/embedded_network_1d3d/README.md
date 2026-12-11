@@ -78,7 +78,7 @@ supplementary header files which contain important parts of the implementation. 
 `CMakeLists.txt` file instructs `CMake` to create an executable from `main.cc` and
 `CMake` will configure and figure out the necessary compiler command for compilation.
 (The executable is built in the build folder by typing `make example_embedded_network_1d3d`.
-See [dumux-course basic exercise](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux-course/-/tree/master/exercises/exercise-basic)
+See [dumux-course basic exercise](https://bwgit.de/hub/dumux/dumux-course/-/tree/master/exercises/exercise-basic)
 for more detailed instructions.)
 
 Key classes that are implemented by the user are the problems (`problem.hh`), one for the tissue

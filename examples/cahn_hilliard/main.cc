@@ -138,7 +138,7 @@ private:
 // We create a new tag `DiffusionTest` that inherits all properties
 // specialized for the tag `DiffusionModel` (we created this in Part 1)
 // and the tag `BoxModel` which provides types relevant for the spatial
-// discretization scheme (see [dumux/discretization/box.hh](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/dumux/discretization/box.hh)).
+// discretization scheme (see [dumux/discretization/box.hh](https://bwgit.de/hub/dumux/dumux/-/blob/master/dumux/discretization/box.hh)).
 //
 // [[content]]
 namespace Dumux::Properties::TTag {
@@ -163,7 +163,7 @@ struct CahnHilliardTest
 // To initialize with a random field in parallel, where each processor
 // creates its own random number sequence, we need to communicate the
 // resulting values on the processor border and overlap.
-// See [Diffusion equation example](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/diffusion/docs/main.md).
+// See [Diffusion equation example](https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/diffusion/docs/main.md).
 // for details. Here in addition, we need to provide a custom scatter operation
 // that handles vector types. We only need to communicate the first entry (concentration).
 //

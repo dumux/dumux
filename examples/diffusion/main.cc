@@ -119,7 +119,7 @@ private:
 // We create a new tag `DiffusionTest` that inherits all properties
 // specialized for the tag `DiffusionModel` (we created this in Part 1)
 // and the tag `BoxModel` which provides types relevant for the spatial
-// discretization scheme (see [dumux/discretization/box.hh](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/dumux/discretization/box.hh)).
+// discretization scheme (see [dumux/discretization/box.hh](https://bwgit.de/hub/dumux/dumux/-/blob/master/dumux/discretization/box.hh)).
 //
 // Here we choose a short form of specializing properties. The property
 // system also recognizes an alias (`using`) with the property name being

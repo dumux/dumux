@@ -69,7 +69,7 @@ Let's have a look at the class implementation.
 
 
 We write out a full volume variable class compatible with the Dumux assembly.
-We have to fulfill the same interface as the [`BasicVolumeVariables`](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/dumux/common/volumevariables.hh).
+We have to fulfill the same interface as the [`BasicVolumeVariables`](https://bwgit.de/hub/dumux/dumux/-/blob/master/dumux/common/volumevariables.hh).
 To shorten the code, we could also inherit from `BasicVolumeVariables`. However,
 we want to show the entire interface here as a basis for the implementation of more complex variables.
 Note that in `update` we could, for example, compute some secondary variable that is a
@@ -143,7 +143,7 @@ private:
 
 The local residual assembles the contribution to the residual for
 all degrees of freedom associated with an element.
-See [examples/diffusion/doc/model.hh](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/diffusion/doc/main.md)
+See [examples/diffusion/doc/model.hh](https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/diffusion/doc/main.md)
 for a more detailed explanation for control-volume finite element method local residuals.
 Let's have a look at the class implementation.
 
@@ -154,7 +154,7 @@ Let's have a look at the class implementation.
 
 The class `CahnHilliardModelLocalResidual` inherits from a base class
 which is determined depending on the discretization scheme.
-See [examples/diffusion/doc/model.hh](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/diffusion/doc/main.md)
+See [examples/diffusion/doc/model.hh](https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/diffusion/doc/main.md)
 for details.
 
 ```cpp
