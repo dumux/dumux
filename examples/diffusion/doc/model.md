@@ -73,7 +73,7 @@ The class `DiffusionModelLocalResidual` inherits from something called `Discreti
 This base class differs depending on the chosen discretization scheme. For the box method
 (which is a control-volume finite element scheme) used in this example,
 `DiscretizationDefaultLocalOperator` is specialized to `CVFELocalResidual`
-in [dumux/discretization/box.hh](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/dumux/discretization/box.hh).
+in [dumux/discretization/box.hh](https://bwgit.de/hub/dumux/dumux/-/blob/master/dumux/discretization/box.hh).
 Since the following implementation only works with control-volume finite element schemes due to
 the chosen flux implementation, we could have also chosen to
 directly inherit from `public CVFELocalResidual<TypeTag>`.

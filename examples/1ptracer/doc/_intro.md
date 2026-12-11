@@ -71,7 +71,7 @@ in which both advective and diffusive transport mechanisms are considered:
 Here, $`\textbf v`$ is the velocity field computed by the _1p model_ (see above). Moreover, $`X^\kappa`$ is the tracer mass fraction and $` D^\kappa_\text{pm} `$ is the
 effective diffusivity. In this example, the effective diffusivity is a function of the diffusion
 coefficient of the tracer component $`D^\kappa`$ and the porosity and tortuosity $`\tau`$ of the porous
-medium (see [dumux/material/fluidmatrixinteractions/diffusivityconstanttortuosity.hh](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/dumux/material/fluidmatrixinteractions/diffusivityconstanttortuosity.hh)):
+medium (see [dumux/material/fluidmatrixinteractions/diffusivityconstanttortuosity.hh](https://bwgit.de/hub/dumux/dumux/-/blob/master/dumux/material/fluidmatrixinteractions/diffusivityconstanttortuosity.hh)):
 
 ```math
 D^\kappa_\text{pm}= \phi \tau D^\kappa.

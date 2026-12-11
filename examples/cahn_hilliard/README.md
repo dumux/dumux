@@ -104,7 +104,7 @@ where for the Cahn-Hillard equation, we have
 
 ### Running the example in parallel
 
-See [Diffusion equation example](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/diffusion/README.md).
+See [Diffusion equation example](https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/diffusion/README.md).
 
 # Implementation
 

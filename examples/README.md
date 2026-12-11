@@ -14,7 +14,7 @@ and the DuMu<sup>x</sup> name of the model is given in parenthesis: e.g. (`OneP`
 
 <tr class="markdownTableHead">
 <th class="markdownTableHeadLeft">
-[↗️ Go to Example 1: Diffusion equation](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/diffusion/README.md?ref_type=heads)
+[↗️ Go to Example 1: Diffusion equation](https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/diffusion/README.md?ref_type=heads)
 </th><th class="markdownTableHeadLeft"></th></tr>
 
 <tr><td>
@@ -33,8 +33,8 @@ __Model equations:__ A diffusion equation model fully developed and contained wi
 __Discretization method:__ Vertex-centered finite volumes / control-volume finite elements (Lagrange, P1) (`BoxModel`)
 
 </td>
-<td width="35%"><a href="https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/diffusion/README.md?ref_type=heads">
-<img src="https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/raw/master/examples/diffusion/img/diffusion.gif" alt="diffusion"/>
+<td width="35%"><a href="https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/diffusion/README.md?ref_type=heads">
+<img src="https://bwgit.de/hub/dumux/dumux/-/raw/master/examples/diffusion/img/diffusion.gif" alt="diffusion"/>
 </a></td>
 </tr></table>
 
@@ -44,7 +44,7 @@ __Discretization method:__ Vertex-centered finite volumes / control-volume finit
 
 <tr class="markdownTableHead">
 <th class="markdownTableHeadLeft">
-[↗️ Go to Example 2: Cahn-Hilliard equation](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/cahn_hilliard/README.md?ref_type=heads)
+[↗️ Go to Example 2: Cahn-Hilliard equation](https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/cahn_hilliard/README.md?ref_type=heads)
 </th><th class="markdownTableHeadLeft"></th></tr>
 
 <tr><td>
@@ -63,8 +63,8 @@ __Model equations:__ A Cahn-Hilliard equation model fully developed and containe
 __Discretization method:__ Vertex-centered finite volumes / control-volume finite elements (Lagrange, P1) (`BoxModel`)
 
 </td>
-<td width="35%"><a href="https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/cahn_hilliard/README.md?ref_type=heads">
-<img src="https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/raw/master/examples/cahn_hilliard/img/animation.gif" alt="phase distribution" width="400px"/>
+<td width="35%"><a href="https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/cahn_hilliard/README.md?ref_type=heads">
+<img src="https://bwgit.de/hub/dumux/dumux/-/raw/master/examples/cahn_hilliard/img/animation.gif" alt="phase distribution" width="400px"/>
 </a></td>
 </tr></table>
 
@@ -74,7 +74,7 @@ __Discretization method:__ Vertex-centered finite volumes / control-volume finit
 
 <tr class="markdownTableHead">
 <th class="markdownTableHeadLeft">
-[↗️ Go to Example 3: One-phase flow and tracer transport](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/1ptracer/README.md?ref_type=heads)
+[↗️ Go to Example 3: One-phase flow and tracer transport](https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/1ptracer/README.md?ref_type=heads)
 </th><th class="markdownTableHeadLeft"></th></tr>
 
 <tr><td>
@@ -94,8 +94,8 @@ __Model equations:__ Single-phase flow Darcy equation and advection-diffusion eq
 __Discretization method:__ Cell-centered finite volumes with two-point flux approximation (`CCTpfaModel`)
 
 </td>
-<td width="35%"><a href="https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/1ptracer/README.md?ref_type=heads">
-<img src="https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/raw/master/examples/1ptracer/img/xtracer.gif" alt="Tracer result"/>
+<td width="35%"><a href="https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/1ptracer/README.md?ref_type=heads">
+<img src="https://bwgit.de/hub/dumux/dumux/-/raw/master/examples/1ptracer/img/xtracer.gif" alt="Tracer result"/>
 </a></td>
 </tr></table>
 
@@ -105,7 +105,7 @@ __Discretization method:__ Cell-centered finite volumes with two-point flux appr
 
 <tr class="markdownTableHead">
 <th class="markdownTableHeadLeft">
-[↗️ Go to Example 4: Two-phase flow with infiltration and adaptive grid](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/2pinfiltration/README.md?ref_type=heads)
+[↗️ Go to Example 4: Two-phase flow with infiltration and adaptive grid](https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/2pinfiltration/README.md?ref_type=heads)
 </th><th class="markdownTableHeadLeft"></th></tr>
 
 <tr><td>
@@ -126,8 +126,8 @@ __Model equations:__ Immiscible two-phase flow Darcy equations in porous media (
 __Discretization method:__ Cell-centered finite volumes with two-point flux approximation (`CCTpfaModel`)
 
 </td>
-<td width="35%"><a href="https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/2pinfiltration/README.md?ref_type=heads">
-<img src="https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/raw/master/examples/2pinfiltration/img/test_2p_pointsource_adaptive.png" alt="2p result"/>
+<td width="35%"><a href="https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/2pinfiltration/README.md?ref_type=heads">
+<img src="https://bwgit.de/hub/dumux/dumux/-/raw/master/examples/2pinfiltration/img/test_2p_pointsource_adaptive.png" alt="2p result"/>
 </a></td>
 </tr></table>
 
@@ -137,7 +137,7 @@ __Discretization method:__ Cell-centered finite volumes with two-point flux appr
 
 <tr class="markdownTableHead">
 <th class="markdownTableHeadLeft">
-[↗️ Go to Example 5: Shallow water model](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/shallowwaterfriction/README.md?ref_type=heads)
+[↗️ Go to Example 5: Shallow water model](https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/shallowwaterfriction/README.md?ref_type=heads)
 </th><th class="markdownTableHeadLeft"></th></tr>
 
 <tr><td>
@@ -153,8 +153,8 @@ __Model equations:__ 2D shallow water equations (`ShallowWater`)<br />
 __Discretization method:__ Cell-centered finite volumes with Riemann solver (`CCTpfaModel`)
 
 </td>
-<td width="35%"><a href="https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/shallowwaterfriction/README.md?ref_type=heads">
-<img src="https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/raw/master/examples/shallowwaterfriction/img/swe_result.png" alt="swe result"/>
+<td width="35%"><a href="https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/shallowwaterfriction/README.md?ref_type=heads">
+<img src="https://bwgit.de/hub/dumux/dumux/-/raw/master/examples/shallowwaterfriction/img/swe_result.png" alt="swe result"/>
 </a></td>
 </tr></table>
 
@@ -164,7 +164,7 @@ __Discretization method:__ Cell-centered finite volumes with Riemann solver (`CC
 
 <tr class="markdownTableHead">
 <th class="markdownTableHeadLeft">
-[↗️ Go to Example 6: Freeflow channel](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/freeflowchannel/README.md?ref_type=heads)
+[↗️ Go to Example 6: Freeflow channel](https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/freeflowchannel/README.md?ref_type=heads)
 </th><th class="markdownTableHeadLeft"></th></tr>
 
 <tr><td>
@@ -180,8 +180,8 @@ __Model equations:__ 2D Stokes equations (`NavierStokes`)<br />
 __Discretization method:__ Finite volumes with face-centered degrees of freedom of the staggered grid arrangement (`FaceCenteredStaggeredModel`)
 
 </td>
-<td width="35%"><a href="https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/freeflowchannel/README.md?ref_type=heads">
-<img src="https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/raw/master/examples/freeflowchannel/img/setup.png" alt="freeflow result"/>
+<td width="35%"><a href="https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/freeflowchannel/README.md?ref_type=heads">
+<img src="https://bwgit.de/hub/dumux/dumux/-/raw/master/examples/freeflowchannel/img/setup.png" alt="freeflow result"/>
 </a></td>
 </tr></table>
 
@@ -191,7 +191,7 @@ __Discretization method:__ Finite volumes with face-centered degrees of freedom 
 
 <tr class="markdownTableHead">
 <th class="markdownTableHeadLeft">
-[↗️ Go to Example 7: One-phase flow with rotation-symmetric solution](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/1protationsymmetry/README.md?ref_type=heads)
+[↗️ Go to Example 7: One-phase flow with rotation-symmetric solution](https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/1protationsymmetry/README.md?ref_type=heads)
 </th><th class="markdownTableHeadLeft"></th></tr>
 
 <tr><td>
@@ -208,8 +208,8 @@ __Model equations:__ (rotation-symmetric) single-phase flow Darcy equation (`One
 __Discretization method:__ Vertex-centered finite volumes / control-volume finite elements (Lagrange, P1) (`BoxModel`)
 
 </td>
-<td width="35%"><a href="https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/1protationsymmetry/README.md?ref_type=heads">
-<img src="https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/raw/master/examples/1protationsymmetry/img/setup.svg" alt="Rotation-symmetric setup"/>
+<td width="35%"><a href="https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/1protationsymmetry/README.md?ref_type=heads">
+<img src="https://bwgit.de/hub/dumux/dumux/-/raw/master/examples/1protationsymmetry/img/setup.svg" alt="Rotation-symmetric setup"/>
 </a></td>
 </tr></table>
 
@@ -219,7 +219,7 @@ __Discretization method:__ Vertex-centered finite volumes / control-volume finit
 
 <tr class="markdownTableHead">
 <th class="markdownTableHeadLeft">
-[↗️ Go to Example 8: Biomineralization](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/biomineralization/README.md?ref_type=heads)
+[↗️ Go to Example 8: Biomineralization](https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/biomineralization/README.md?ref_type=heads)
 </th><th class="markdownTableHeadLeft"></th></tr>
 
 <tr><td>
@@ -240,8 +240,8 @@ __Model equations:__ Miscible two-phase multi-component flow Darcy equations wit
 __Discretization method:__ Vertex-centered finite volumes / control-volume finite elements (Lagrange, P1) (`BoxModel`)
 
 </td>
-<td width="35%"><a href="https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/biomineralization/README.md?ref_type=heads">
-<img src="https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/raw/master/examples/biomineralization/img/pore_scale_w_processes_named.png" alt="biomin result"/>
+<td width="35%"><a href="https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/biomineralization/README.md?ref_type=heads">
+<img src="https://bwgit.de/hub/dumux/dumux/-/raw/master/examples/biomineralization/img/pore_scale_w_processes_named.png" alt="biomin result"/>
 </a></td>
 </tr></table>
 
@@ -251,7 +251,7 @@ __Discretization method:__ Vertex-centered finite volumes / control-volume finit
 
 <tr class="markdownTableHead">
 <th class="markdownTableHeadLeft">
-[↗️ Go to Example 9: Lid-driven cavity](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/liddrivencavity/README.md?ref_type=heads)
+[↗️ Go to Example 9: Lid-driven cavity](https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/liddrivencavity/README.md?ref_type=heads)
 </th><th class="markdownTableHeadLeft"></th></tr>
 
 <tr><td>
@@ -268,8 +268,8 @@ __Model equations:__ Navier-Stokes equations (`NavierStokes`)<br />
 __Discretization method:__ Finite volumes with staggered grid arrangement (`StaggeredFreeFlowModel`)
 
 </td>
-<td width="35%"><a href="https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/liddrivencavity/README.md?ref_type=heads">
-<img src="https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/raw/master/examples/liddrivencavity/img/setup.png" alt="liddriven result"/>
+<td width="35%"><a href="https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/liddrivencavity/README.md?ref_type=heads">
+<img src="https://bwgit.de/hub/dumux/dumux/-/raw/master/examples/liddrivencavity/img/setup.png" alt="liddriven result"/>
 </a></td>
 </tr></table>
 
@@ -279,7 +279,7 @@ __Discretization method:__ Finite volumes with staggered grid arrangement (`Stag
 
 <tr class="markdownTableHead">
 <th class="markdownTableHeadLeft">
-[↗️ Go to Example 10: Permeability estimation using a pore-network model](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/porenetwork_upscaling/README.md?ref_type=heads)
+[↗️ Go to Example 10: Permeability estimation using a pore-network model](https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/porenetwork_upscaling/README.md?ref_type=heads)
 </th><th class="markdownTableHeadLeft"></th></tr>
 
 <tr><td>
@@ -296,8 +296,8 @@ __Model equations:__ Single-phase flow pore-network model (`PNMOneP`)<br />
 __Discretization method:__ Pore-network (`PoreNetworkModel`)
 
 </td>
-<td width="35%"><a href="https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/porenetwork_upscaling/README.md?ref_type=heads">
-<img src="https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/raw/master/examples/porenetwork_upscaling/img/result.png" alt="pnm result"/>
+<td width="35%"><a href="https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/porenetwork_upscaling/README.md?ref_type=heads">
+<img src="https://bwgit.de/hub/dumux/dumux/-/raw/master/examples/porenetwork_upscaling/img/result.png" alt="pnm result"/>
 </a></td>
 </tr></table>
 
@@ -307,7 +307,7 @@ __Discretization method:__ Pore-network (`PoreNetworkModel`)
 
 <tr class="markdownTableHead">
 <th class="markdownTableHeadLeft">
-[↗️ Go to Example 11: Embedded network 1D-3D model (tissue perfusion)](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/embedded_network_1d3d/README.md?ref_type=heads)
+[↗️ Go to Example 11: Embedded network 1D-3D model (tissue perfusion)](https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/embedded_network_1d3d/README.md?ref_type=heads)
 </th><th class="markdownTableHeadLeft"></th></tr>
 
 <tr><td>
@@ -325,7 +325,7 @@ __Model equations:__ 1D and 3D advection-diffusion equations (`Tracer`)<br />
 __Discretization method:__ Cell-centered finite volumes with two-point flux approximation (`CCTpfaModel`)
 
 </td>
-<td width="35%"><a href="https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/embedded_network_1d3d/README.md?ref_type=heads">
-<img src="https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/raw/master/examples/embedded_network_1d3d/img/network.png" alt="blood vessel network"/>
+<td width="35%"><a href="https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/embedded_network_1d3d/README.md?ref_type=heads">
+<img src="https://bwgit.de/hub/dumux/dumux/-/raw/master/examples/embedded_network_1d3d/img/network.png" alt="blood vessel network"/>
 </a></td>
 </tr></table>
