@@ -143,7 +143,7 @@ private:
 
 The local residual assembles the contribution to the residual for
 all degrees of freedom associated with an element.
-See [examples/diffusion/doc/model.hh](https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/diffusion/doc/main.md)
+See [examples/diffusion/doc/model.md](https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/diffusion/doc/model.md)
 for a more detailed explanation for control-volume finite element method local residuals.
 Let's have a look at the class implementation.
 
@@ -154,7 +154,7 @@ Let's have a look at the class implementation.
 
 The class `CahnHilliardModelLocalResidual` inherits from a base class
 which is determined depending on the discretization scheme.
-See [examples/diffusion/doc/model.hh](https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/diffusion/doc/main.md)
+See [examples/diffusion/doc/model.md](https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/diffusion/doc/model.md)
 for details.
 
 ```cpp

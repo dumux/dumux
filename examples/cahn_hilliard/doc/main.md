@@ -197,7 +197,7 @@ struct CahnHilliardTest
 To initialize with a random field in parallel, where each processor
 creates its own random number sequence, we need to communicate the
 resulting values on the processor border and overlap.
-See [Diffusion equation example](https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/diffusion/docs/main.md).
+See [Diffusion equation example](https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/diffusion/doc/main.md).
 for details. Here in addition, we need to provide a custom scatter operation
 that handles vector types. We only need to communicate the first entry (concentration).
 
