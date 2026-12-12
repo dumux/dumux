@@ -64,6 +64,17 @@ public:
     }
 };
 
+//! The same problem with the inertia operator \f$ \rho u \f$ of a second time derivative
+template<class TypeTag>
+class NonlinearDiffusionInertiaTestProblem : public NonlinearDiffusionTestProblem<TypeTag>
+{
+public:
+    using NonlinearDiffusionTestProblem<TypeTag>::NonlinearDiffusionTestProblem;
+
+    static constexpr bool enableInertia()
+    { return true; }
+};
+
 } // end namespace Dumux
 
 #endif

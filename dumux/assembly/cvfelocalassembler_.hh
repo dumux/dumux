@@ -515,6 +515,7 @@ class CVFELocalAssembler<TypeTag, Assembler, DiffMethod::analytic, /*implicit=*/
     using ParentType = CVFELocalAssemblerBase<TypeTag, Assembler, Detail::CVFE::Impl<Implementation, ThisType>, true>;
     using GridVariables = GetPropType<TypeTag, Properties::GridVariables>;
     using JacobianMatrix = GetPropType<TypeTag, Properties::JacobianMatrix>;
+    using Problem = GetPropType<TypeTag, Properties::Problem>;
 
 public:
 
@@ -536,29 +537,104 @@ public:
     {
         const auto& elemDisc = this->elemDisc();
         const auto& problem = this->asImp_().problem();
-        const auto numLocalDofs = Dumux::Detail::LocalDofs::numLocalDofs(elemDisc);
 
         // get the vector of the actual element residuals
         const auto origResiduals = this->evalLocalResidual();
 
-        // A dense element block, scattered once, keeps the quadrature loops from searching sparse
-        // rows. It is per thread because it grows with the square of the local basis and can
-        // outgrow a worker's stack (pq3 in 3D: 64 local dofs).
-        static thread_local ElementJacobianMatrix elemJac;
-        if (elemJac.N() != numLocalDofs || elemJac.M() != numLocalDofs)
-            elemJac.setSize(numLocalDofs, numLocalDofs);
-        elemJac = 0.0;
-
         // The local residual knows the derivative of every term it assembles.
+        auto& elemJac = zeroedElementMatrix_<0>(Dumux::Detail::LocalDofs::numLocalDofs(elemDisc));
         this->localResidual().addFluxAndSourceJacobian(
             elemJac, problem, this->element(), elemDisc, this->curElemVars()
         );
 
         if (!this->assembler().isStationaryProblem())
-            this->localResidual().addStorageJacobian(
-                elemJac, problem, this->element(), elemDisc, this->curElemVars()
-            );
+            addWeighted_(elemJac, 1.0/this->localResidual().timeLoop().timeStepSize(), [&](auto& storageJac)
+            {
+                this->localResidual().addStorageJacobian(
+                    storageJac, problem, this->element(), elemDisc, this->curElemVars()
+                );
+            });
 
+        scatter_(A, elemJac, partialReassembler);
+
+        // evaluate additional derivatives that might arise from the coupling (no-op if not coupled)
+        this->asImp_().maybeEvalAdditionalDomainDerivatives(origResiduals, A, gridVariables);
+
+        return origResiduals;
+    }
+
+    /*!
+     * \brief Computes the Jacobian of the weighted residual of an implicit solve of a time integration method
+     *
+     * Adds `weights.inertia * dI/du + weights.storage * dM/du + weights.spatial * d(flux+source)/du`
+     * from the derivatives the local residual provides.
+     */
+    template<class Scalar>
+    ElementResidualVector assembleJacobianAndResidualImpl(JacobianMatrix& A, GridVariables& gridVariables,
+                                                          const OperatorWeights<Scalar>& weights)
+    {
+        const auto& element = this->element();
+        const auto& elemDisc = this->elemDisc();
+        const auto& problem = this->asImp_().problem();
+        const auto& elemVars = this->curElemVars();
+        const auto& localResidual = this->localResidual();
+
+        const auto origResiduals = this->evalLocalResidualForStage(elemVars, weights);
+
+        auto& elemJac = zeroedElementMatrix_<0>(Dumux::Detail::LocalDofs::numLocalDofs(elemDisc));
+        if (weights.spatial != 0.0)
+            addWeighted_(elemJac, weights.spatial, [&](auto& jac)
+            { localResidual.addFluxAndSourceJacobian(jac, problem, element, elemDisc, elemVars); });
+
+        if (weights.storage != 0.0)
+            addWeighted_(elemJac, weights.storage, [&](auto& jac)
+            { localResidual.addStorageJacobian(jac, problem, element, elemDisc, elemVars); });
+
+        if constexpr (Experimental::Detail::TimeStepping::enablesInertia<Problem>())
+            if (weights.inertia != 0.0)
+                addWeighted_(elemJac, weights.inertia, [&](auto& jac)
+                { localResidual.addInertiaJacobian(jac, problem, element, elemDisc, elemVars); });
+
+        scatter_(A, elemJac);
+
+        this->asImp_().maybeEvalAdditionalDomainDerivatives(origResiduals, A, gridVariables);
+
+        return origResiduals;
+    }
+
+private:
+    /*!
+     * \brief A zeroed dense element block, scattered once, which keeps the quadrature loops from
+     *        searching sparse rows
+     * \note Per thread because it grows with the square of the local basis and can outgrow a
+     *       worker's stack (pq3 in 3D: 64 local dofs).
+     */
+    template<int slot>
+    static ElementJacobianMatrix& zeroedElementMatrix_(std::size_t numLocalDofs)
+    {
+        static thread_local ElementJacobianMatrix matrix;
+        if (matrix.N() != numLocalDofs || matrix.M() != numLocalDofs)
+            matrix.setSize(numLocalDofs, numLocalDofs);
+        matrix = 0.0;
+        return matrix;
+    }
+
+    //! Add weight times the derivatives that addDerivatives adds to a zeroed block
+    template<class Scalar, class AddDerivatives>
+    static void addWeighted_(ElementJacobianMatrix& elemJac, const Scalar weight, AddDerivatives&& addDerivatives)
+    {
+        auto& termJac = zeroedElementMatrix_<1>(elemJac.N());
+        addDerivatives(termJac);
+        for (std::size_t i = 0; i < elemJac.N(); ++i)
+            for (std::size_t j = 0; j < elemJac.M(); ++j)
+                elemJac[i][j].axpy(weight, termJac[i][j]);
+    }
+
+    template <class PartialReassembler = DefaultPartialReassembler>
+    void scatter_(JacobianMatrix& A, const ElementJacobianMatrix& elemJac,
+                  const PartialReassembler* partialReassembler = nullptr) const
+    {
+        const auto& elemDisc = this->elemDisc();
         for (const auto& localDofI : localDofs(elemDisc))
         {
             // don't add derivatives for green dofs, as the numeric assembler does
@@ -570,11 +646,6 @@ public:
             for (const auto& localDofJ : localDofs(elemDisc))
                 row[localDofJ.dofIndex()] += elemJac[localDofI.index()][localDofJ.index()];
         }
-
-        // evaluate additional derivatives that might arise from the coupling (no-op if not coupled)
-        this->asImp_().maybeEvalAdditionalDomainDerivatives(origResiduals, A, gridVariables);
-
-        return origResiduals;
     }
 
 }; // implicit CVFEAssembler with analytic Jacobian

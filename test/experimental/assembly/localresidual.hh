@@ -20,10 +20,12 @@
 namespace Dumux {
 
 /*!
- * \brief Nonlinear diffusion, \f$ -\nabla\cdot(D(u)\nabla u) = q \f$ with \f$ D(u) = 1 + u^2 \f$
+ * \brief Nonlinear diffusion, \f$ \partial_t s(u) - \nabla\cdot(D(u)\nabla u) = q \f$ with
+ *        \f$ D(u) = 1 + u^2 \f$ and \f$ s(u) = u + u^3 \f$, and the inertia \f$ \rho u \f$ of
+ *        problems that enable it
  *
- * The point of the nonlinearity is that the Jacobian is not the residual's own matrix, so an
- * error in `addFluxAndSourceJacobian` cannot hide.
+ * The point of the nonlinearities is that the Jacobian is not the residual's own matrix, so an
+ * error in the analytic derivatives cannot hide.
  */
 template<class TypeTag>
 class NonlinearDiffusionLocalResidual : public DiscretizationDefaultLocalOperator<TypeTag>
@@ -186,7 +188,150 @@ public:
         addGalerkinJacobian_(elemJac, fvGeometry, elemVars);
     }
 
+    //! \f$ s(u) = u + u^3 \f$: nonlinear, so that the storage Jacobian is not the storage's own matrix
+    static Scalar storage(Scalar u)
+    { return u + u*u*u; }
+
+    static Scalar storageDerivative(Scalar u)
+    { return 1.0 + 3.0*u*u; }
+
+    //! the coefficient \f$ \rho \f$ of the inertia \f$ \rho u \f$ of problems that enable inertia
+    static constexpr Scalar density = 1.7;
+
+    //! \f$ \int_V s(u) \f$, lumped at the dof of the control volume
+    NumEqVector storageIntegral(const FVElementGeometry&,
+                                const ElementVariables& elemVars,
+                                const SubControlVolume& scv,
+                                bool) const
+    { return NumEqVector(storage(elemVars[scv.localDofIndex()].priVar(0))*scv.volume()); }
+
+    //! \f$ \int_E s(u) N_i \f$ for the Galerkin-tested dofs of a hybrid scheme
+    void addToElementStorage(ElementResidualVector& residual,
+                             const Problem&,
+                             const Element& element,
+                             const FVElementGeometry& fvGeometry,
+                             const ElementVariables& elemVars,
+                             bool) const
+    {
+        addGalerkinMass_(fvGeometry, element, elemVars, [&](const auto i, const auto weight, const auto u)
+        { residual[i][0] += weight*storage(u); });
+    }
+
+    /*!
+     * \brief \f$ \partial S_i / \partial u_j \f$ of the storage itself, without time discretization:
+     *        \f$ s'(u_i) |V_i| \delta_{ij} \f$ for control volumes,
+     *        \f$ \int_E s'(u) N_j N_i \f$ for the Galerkin-tested dofs
+     */
+    template<class ElementJacobianMatrix>
+    void addStorageJacobian(ElementJacobianMatrix& elemJac,
+                            const Problem&,
+                            const Element& element,
+                            const FVElementGeometry& fvGeometry,
+                            const ElementVariables& elemVars) const
+    {
+        for (const auto& scv : scvs(fvGeometry))
+        {
+            const auto i = scv.localDofIndex();
+            elemJac[i][i][0][0] += storageDerivative(elemVars[i].priVar(0))*scv.volume();
+        }
+
+        addGalerkinMassJacobian_(elemJac, fvGeometry, element, elemVars, [](const auto u)
+        { return storageDerivative(u); });
+    }
+
+    //! \f$ \int_V \rho u \f$, lumped at the dof of the control volume
+    NumEqVector inertiaIntegral(const FVElementGeometry&,
+                                const ElementVariables& elemVars,
+                                const SubControlVolume& scv) const
+    { return NumEqVector(density*elemVars[scv.localDofIndex()].priVar(0)*scv.volume()); }
+
+    //! \f$ \int_E \rho u N_i \f$ for the Galerkin-tested dofs of a hybrid scheme
+    void addToElementInertia(ElementResidualVector& inertia,
+                             const Problem&,
+                             const Element& element,
+                             const FVElementGeometry& fvGeometry,
+                             const ElementVariables& elemVars) const
+    {
+        addGalerkinMass_(fvGeometry, element, elemVars, [&](const auto i, const auto weight, const auto u)
+        { inertia[i][0] += weight*density*u; });
+    }
+
+    //! \f$ \rho |V_i| \delta_{ij} \f$ for control volumes, \f$ \int_E \rho N_j N_i \f$ for the Galerkin-tested dofs
+    template<class ElementJacobianMatrix>
+    void addInertiaJacobian(ElementJacobianMatrix& elemJac,
+                            const Problem&,
+                            const Element& element,
+                            const FVElementGeometry& fvGeometry,
+                            const ElementVariables& elemVars) const
+    {
+        for (const auto& scv : scvs(fvGeometry))
+        {
+            const auto i = scv.localDofIndex();
+            elemJac[i][i][0][0] += density*scv.volume();
+        }
+
+        addGalerkinMassJacobian_(elemJac, fvGeometry, element, elemVars, [](const auto)
+        { return density; });
+    }
+
 private:
+    //! Call add(i, weight*N_i, u) at the element quadrature points for every Galerkin-tested dof i
+    template<class Add>
+    void addGalerkinMass_(const FVElementGeometry& fvGeometry,
+                          const Element& element,
+                          const ElementVariables& elemVars,
+                          Add&& add) const
+    {
+        if constexpr (Dumux::Detail::LocalDofs::hasNonCVLocalDofsInterface<FVElementGeometry>())
+        {
+            if (nonCVLocalDofs(fvGeometry).empty())
+                return;
+
+            for (const auto& qpData : CVFE::quadratureRule(fvGeometry, element))
+            {
+                const auto& ipCache = cache(elemVars, qpData.ipData());
+                Scalar u = 0.0;
+                GlobalPosition gradU(0.0);
+                interpolate_(fvGeometry, elemVars, ipCache, u, gradU);
+
+                for (const auto& localDof : nonCVLocalDofs(fvGeometry))
+                    add(localDof.index(), qpData.weight()*ipCache.shapeValues()[localDof.index()][0], u);
+            }
+        }
+    }
+
+    //! Add \f$ \int_E c'(u) N_j N_i \f$ for every Galerkin-tested dof i and every local dof j
+    template<class ElementJacobianMatrix, class Coefficient>
+    void addGalerkinMassJacobian_(ElementJacobianMatrix& elemJac,
+                                  const FVElementGeometry& fvGeometry,
+                                  const Element& element,
+                                  const ElementVariables& elemVars,
+                                  Coefficient&& coefficientDerivative) const
+    {
+        if constexpr (Dumux::Detail::LocalDofs::hasNonCVLocalDofsInterface<FVElementGeometry>())
+        {
+            if (nonCVLocalDofs(fvGeometry).empty())
+                return;
+
+            for (const auto& qpData : CVFE::quadratureRule(fvGeometry, element))
+            {
+                const auto& ipCache = cache(elemVars, qpData.ipData());
+                Scalar u = 0.0;
+                GlobalPosition gradU(0.0);
+                interpolate_(fvGeometry, elemVars, ipCache, u, gradU);
+                const auto dc = coefficientDerivative(u);
+
+                for (const auto& testDof : nonCVLocalDofs(fvGeometry))
+                {
+                    const auto shapeI = ipCache.shapeValues()[testDof.index()][0];
+                    for (const auto& localDof : localDofs(fvGeometry))
+                        elemJac[testDof.index()][localDof.index()][0][0]
+                            += qpData.weight()*dc*ipCache.shapeValues()[localDof.index()][0]*shapeI;
+                }
+            }
+        }
+    }
+
     /*!
      * \brief Add the derivatives of the element integrals of the Galerkin-tested local dofs
      *

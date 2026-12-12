@@ -409,11 +409,13 @@ public:
      * \param elemDisc The element discretization
      * \param elemVars The variables for all local dofs of the element at the current time level
      *
-     * Add \f$ \partial/\partial u_j \f$ of everything \ref evalStorage contributes — including its
-     * division by the time step size — into \c elemJac[i][j][eqIdx][pvIdx], for every pair of
-     * local dofs \f$ (i,j) \f$ of this element.
+     * Add \f$ \partial/\partial u_j \f$ of the storage at the current time level, everything
+     * \ref evalStorageCurrentLevel contributes, into \c elemJac[i][j][eqIdx][pvIdx], for every
+     * pair of local dofs \f$ (i,j) \f$ of this element. This is the derivative of the storage
+     * itself: the assembler applies the time discretization, e.g. the division by the time step
+     * size of the implicit Euler method or the weight of the storage operator of an implicit solve.
      *
-     * \note only called for instationary problems, as \ref evalStorage is
+     * \note only called for instationary problems
      * \note has to be implemented by the model specific residual class to use DiffMethod::analytic
      */
     template<class ElementJacobianMatrix>
@@ -426,6 +428,35 @@ public:
         DUNE_THROW(Dune::NotImplemented,
                    "This model does not implement an addStorageJacobian method, which "
                    "DiffMethod::analytic requires for an instationary problem. "
+                   "Use DiffMethod::numeric instead.");
+    }
+
+    /*!
+     * \brief Add the analytic derivatives of the inertia operator to the element Jacobian
+     *
+     * \param elemJac The element Jacobian, indexed by *local* dof index
+     * \param problem The problem to solve
+     * \param element The DUNE Codim<0> entity the derivatives are computed for
+     * \param elemDisc The element discretization
+     * \param elemVars The variables for all local dofs of the element
+     *
+     * Add \f$ \partial/\partial u_j \f$ of everything \ref evalInertia contributes into
+     * \c elemJac[i][j][eqIdx][pvIdx], for every pair of local dofs \f$ (i,j) \f$ of this element.
+     * The assembler applies the weight of the inertia operator.
+     *
+     * \note only called for problems that enable inertia
+     * \note has to be implemented by the model specific residual class to use DiffMethod::analytic
+     */
+    template<class ElementJacobianMatrix>
+    void addInertiaJacobian(ElementJacobianMatrix& elemJac,
+                            const Problem& problem,
+                            const Element& element,
+                            const ElementDiscretization& elemDisc,
+                            const ElementVariables& elemVars) const
+    {
+        DUNE_THROW(Dune::NotImplemented,
+                   "This model does not implement an addInertiaJacobian method, which "
+                   "DiffMethod::analytic requires for a problem with inertia. "
                    "Use DiffMethod::numeric instead.");
     }
 

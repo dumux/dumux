@@ -96,6 +96,9 @@ struct NonlinearDiffusionPQ1Bubble { using InheritsFrom = std::tuple<NonlinearDi
 struct NonlinearDiffusionPQ1BubbleHybrid { using InheritsFrom = std::tuple<NonlinearDiffusion, PQ1BubbleHybridModel>; };
 struct NonlinearDiffusionPQ2Hybrid { using InheritsFrom = std::tuple<NonlinearDiffusion, PQ2HybridModel>; };
 struct NonlinearDiffusionPQ3Hybrid { using InheritsFrom = std::tuple<NonlinearDiffusion, PQ3HybridModel>; };
+struct NonlinearDiffusionInertia {};
+struct NonlinearDiffusionInertiaPQ1Bubble { using InheritsFrom = std::tuple<NonlinearDiffusionInertia, NonlinearDiffusionPQ1Bubble>; };
+struct NonlinearDiffusionInertiaPQ2Hybrid { using InheritsFrom = std::tuple<NonlinearDiffusionInertia, NonlinearDiffusionPQ2Hybrid>; };
 } // end namespace TTag
 
 template<class TypeTag>
@@ -105,6 +108,10 @@ struct Grid<TypeTag, TTag::NonlinearDiffusion>
 template<class TypeTag>
 struct Problem<TypeTag, TTag::NonlinearDiffusion>
 { using type = NonlinearDiffusionTestProblem<TypeTag>; };
+
+template<class TypeTag>
+struct Problem<TypeTag, TTag::NonlinearDiffusionInertia>
+{ using type = NonlinearDiffusionInertiaTestProblem<TypeTag>; };
 
 template<class TypeTag>
 struct LocalResidual<TypeTag, TTag::NonlinearDiffusion>
