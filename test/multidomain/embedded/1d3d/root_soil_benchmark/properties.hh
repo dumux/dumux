@@ -13,6 +13,7 @@
 
 #include <type_traits>
 
+#include <dune/common/parallel/mpihelper.hh>
 #include <dune/grid/yaspgrid.hh>
 #include <dune/foamgrid/foamgrid.hh>
 
@@ -89,11 +90,15 @@ template<class TypeTag> struct SolutionDependentHeatConduction<TypeTag, TTag::Bu
 namespace TTag {
 struct LowDim { using InheritsFrom = std::tuple<OneP>; };
 struct LowDimCC { using InheritsFrom = std::tuple<LowDim, CCTpfaModel>; };
+struct LowDimCCDistributed { using InheritsFrom = std::tuple<LowDimCC>; };
 } // end namespace TTag
 
 // Set the grid type
 template<class TypeTag>
 struct Grid<TypeTag, TTag::LowDim> { using type = Dune::FoamGrid<1, 3>; };
+
+template<class TypeTag>
+struct Grid<TypeTag, TTag::LowDimCCDistributed> { using type = Dune::FoamGrid<1, 3, double, Dune::MPIHelper::MPICommunicator>; };
 
 // Set the problem property
 template<class TypeTag>
