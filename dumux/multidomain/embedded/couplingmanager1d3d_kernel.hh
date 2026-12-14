@@ -16,13 +16,16 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <functional>
 #include <limits>
 #include <type_traits>
 #include <unordered_map>
 #include <utility>
 #include <vector>
 
+#include <dune/common/exceptions.hh>
 #include <dune/common/timer.hh>
+#include <dune/geometry/multilineargeometry.hh>
 #include <dune/geometry/quadraturerules.hh>
 #include <dune/grid/yaspgrid.hh>
 
@@ -131,10 +134,40 @@ class Embedded1d3dCouplingManager<MDTraits, Embedded1d3dCouplingMode::Kernel>
     static constexpr bool hasKernelWidthFactor()
     { return Dune::Std::is_detected<VariableKernelWidthDetector, T, Args...>::value; }
 
+    // detect if a class (the spatial params) has a minKernelRadius() function
+    template <typename T, typename ...Ts>
+    using MinKernelRadiusDetector = decltype(std::declval<T>().minKernelRadius(std::declval<Ts>()...));
+
+    template<class T, typename ...Args>
+    static constexpr bool hasMinKernelRadius()
+    { return Dune::Std::is_detected<MinKernelRadiusDetector, T, Args...>::value; }
+
+    // detect if the bulk problem has a fluxScalingFactor(distance, radius, kernelWidth) function
+    template <typename T, typename ...Ts>
+    using FluxScalingFactorDetector = decltype(std::declval<const T&>().fluxScalingFactor(std::declval<Ts>()...));
+
+    // a function, so that the detection waits for the complete problem type
+    static constexpr bool bulkHasFluxScalingFactor_()
+    { return Dune::Std::is_detected<FluxScalingFactorDetector, Problem<bulkIdx>, Scalar, Scalar, Scalar>::value; }
+
 public:
     static constexpr Embedded1d3dCouplingMode::Kernel couplingMode{};
 
+    //! The geometry of a bulk element as passed to a function set with setAverageDistanceFunction
+    using BulkElementGeometry = Dune::MultiLinearGeometry<Scalar, bulkDim, dimWorld>;
+
     using ParentType::ParentType;
+
+    /*!
+     * \brief Set the function computing the distance of a point source to its bulk element
+     * \param f the function f(a, b, bulkElementGeometry) of the end points a and b of the part of the
+     *        lower-dimensional element the point source integrates over and the geometry of the bulk
+     *        element, returning the distance read with averageDistance(id)
+     * \note Call this before init. Without it the distance is averageDistanceLineGeometry(a, b, bulkElementGeometry).
+     */
+    template<class Function>
+    void setAverageDistanceFunction(Function&& f)
+    { averageDistanceFunction_ = std::forward<Function>(f); }
 
     void init(std::shared_ptr<Problem<bulkIdx>> bulkProblem,
               std::shared_ptr<Problem<lowDimIdx>> lowDimProblem,
@@ -230,8 +263,7 @@ public:
             //  * 1d: a new point source
             //  * 3d: a new kernel volume source
             const auto radius = this->problem(lowDimIdx).spatialParams().radius(lowDimElementIdx);
-            const auto kernelWidthFactor = kernelWidthFactor_(this->problem(lowDimIdx).spatialParams(), lowDimElementIdx);
-            const auto kernelWidth = kernelWidthFactor*radius;
+            const auto kernelWidth = kernelWidth_(this->problem(lowDimIdx).spatialParams(), lowDimElementIdx, radius);
             const auto& quad = Dune::QuadratureRules<Scalar, lowDimDim>::rule(intersectionGeometry.type(), integrationOrder);
             for (const auto& qp : quad)
             {
@@ -305,15 +337,16 @@ public:
                     this->pointSourceData().emplace_back(std::move(psData));
 
                     // the flux scaling factor assumes the radially symmetric solution around a straight
-                    // line, so the distance is measured to the line through the segment. The distance to
+                    // line, so by default the distance is measured to the line through the segment. The distance to
                     // the segment itself would grow with the parts of the bulk element beyond the segment
                     // ends, e.g. if several lower-dimensional elements are embedded in one bulk element.
-                    const auto avgMinDist = averageDistanceLineGeometry(a, b, outside.geometry());
+                    const auto avgMinDist = averageDistance_(a, b, outside.geometry());
                     this->averageDistanceToBulkCell().push_back(avgMinDist);
 
                     // a cell-centered bulk pressure represents the element, an interpolated one the value on the centerline
                     const auto scalingDistance = isCVFE<bulkIdx>() ? Scalar(0.0) : avgMinDist;
-                    fluxScalingFactor_.push_back(this->problem(bulkIdx).fluxScalingFactor(scalingDistance, radius, kernelWidth));
+                    fluxScalingFactor_.push_back(computeFluxScalingFactor_(this->problem(bulkIdx), scalingDistance, radius, kernelWidth));
+                    kernelWidths_.push_back(kernelWidth);
 
                     // export the lowdim coupling stencil
                     // we insert all dofs / elements and make it unique later
@@ -370,7 +403,15 @@ public:
 
     //! The flux scaling factor for a source with id
     Scalar fluxScalingFactor(std::size_t id) const
-    { return fluxScalingFactor_[id]; }
+    {
+        if constexpr (!bulkHasFluxScalingFactor_())
+            DUNE_THROW(Dune::InvalidStateException, "The bulk problem has no fluxScalingFactor(distance, radius, kernelWidth)");
+        return fluxScalingFactor_[id];
+    }
+
+    //! The width of the kernel of the point source with id
+    Scalar kernelWidth(std::size_t id) const
+    { return kernelWidths_[id]; }
 
     // \}
 
@@ -559,7 +600,10 @@ private:
         // reserve memory for data
         this->pointSourceData().reserve(this->glue().size());
         this->averageDistanceToBulkCell().reserve(this->glue().size());
+        fluxScalingFactor_.clear();
         fluxScalingFactor_.reserve(this->glue().size());
+        kernelWidths_.clear();
+        kernelWidths_.reserve(this->glue().size());
 
         // reserve memory for stencils
         const auto numBulkElements = this->gridView(bulkIdx).size(0);
@@ -702,6 +746,61 @@ private:
         return kernelWidthFactor;
     }
 
+    /*!
+     * \brief Get the minimal kernel radius from the spatial params (if possible)
+     */
+    template<class SpatialParams>
+    auto minKernelRadius_(const SpatialParams& spatialParams, unsigned int eIdx)
+    -> std::enable_if_t<hasMinKernelRadius<SpatialParams, unsigned int>(), Scalar>
+    { return spatialParams.minKernelRadius(eIdx); }
+
+    /*!
+     * \brief Get the minimal kernel radius (constant) from the input file (if possible)
+     */
+    template<class SpatialParams>
+    auto minKernelRadius_(const SpatialParams& spatialParams, unsigned int eIdx)
+    -> std::enable_if_t<!hasMinKernelRadius<SpatialParams, unsigned int>(), Scalar>
+    {
+        static const Scalar minKernelRadius = getParam<Scalar>("MixedDimension.MinKernelRadius", 0.0);
+        return minKernelRadius;
+    }
+
+    //! The kernel width of the lower-dimensional element eIdx with the given radius
+    template<class SpatialParams>
+    Scalar kernelWidth_(const SpatialParams& spatialParams, unsigned int eIdx, Scalar radius)
+    {
+        using std::max;
+        return max(kernelWidthFactor_(spatialParams, eIdx)*radius, minKernelRadius_(spatialParams, eIdx));
+    }
+
+    //! The distance of a point source on the part a, b of a lower-dimensional element to a bulk element
+    template<class Geometry>
+    Scalar averageDistance_(const GlobalPosition& a, const GlobalPosition& b, const Geometry& geometry) const
+    {
+        if (!averageDistanceFunction_)
+            return averageDistanceLineGeometry(a, b, geometry);
+
+        if constexpr (std::is_same_v<Geometry, BulkElementGeometry>)
+            return averageDistanceFunction_(a, b, geometry);
+        else
+        {
+            std::vector<GlobalPosition> corners(geometry.corners());
+            for (int i = 0; i < geometry.corners(); ++i)
+                corners[i] = geometry.corner(i);
+            return averageDistanceFunction_(a, b, BulkElementGeometry(geometry.type(), corners));
+        }
+    }
+
+    //! The flux scaling factor of the bulk problem, NaN if the bulk problem has none
+    template<class BulkProblem>
+    Scalar computeFluxScalingFactor_(const BulkProblem& problem, Scalar distance, Scalar radius, Scalar kernelWidth) const
+    {
+        if constexpr (bulkHasFluxScalingFactor_())
+            return problem.fluxScalingFactor(distance, radius, kernelWidth);
+        else
+            return std::numeric_limits<Scalar>::quiet_NaN();
+    }
+
     //! the extended source stencil object for kernel coupling
     EmbeddedCoupling::ExtendedSourceStencil<ThisType> extendedSourceStencil_;
 
@@ -755,6 +854,7 @@ private:
         bulkSourceWeights_.assign(bulkGridView.size(0), {});
         extendedSourceStencil_.stencil().clear();
         fluxScalingFactor_.clear();
+        kernelWidths_.clear();
         prepareDistributedLookup_();
 
         const double characteristicRelativeLength = getParam<double>("MixedDimension.KernelIntegrationCRL", 0.1);
@@ -781,7 +881,7 @@ private:
         {
             const auto lowDimElementIdx = piece.lowDimElementIdx;
             const auto radius = this->problem(lowDimIdx).spatialParams().radius(lowDimElementIdx);
-            const auto kernelWidth = kernelWidthFactor_(this->problem(lowDimIdx).spatialParams(), lowDimElementIdx)*radius;
+            const auto kernelWidth = kernelWidth_(this->problem(lowDimIdx).spatialParams(), lowDimElementIdx, radius);
             const auto geometry = piece.geometry();
             const auto& quad = Dune::QuadratureRules<Scalar, lowDimDim>::rule(geometry.type(), integrationOrder);
             const int embeddings = piece.bulkElements.size();
@@ -815,11 +915,11 @@ private:
                     const auto [bulkRank, bulkElementIdx] = piece.bulkElements[n];
                     const auto id = this->addOwnedPointSource(lowDimElementIdx, center);
 
-                    const auto distance = averageDistanceLineGeometry(a, b, piece.bulkGeometries[n]);
+                    const auto distance = averageDistance_(a, b, piece.bulkGeometries[n]);
                     this->setAverageDistance(id, distance);
                     const auto scalingDistance = isCVFE<bulkIdx>() ? Scalar(0.0) : distance;
-                    const auto xi = this->problem(bulkIdx).fluxScalingFactor(scalingDistance, radius, kernelWidth);
-                    setFluxScalingFactor_(id, xi);
+                    const auto xi = computeFluxScalingFactor_(this->problem(bulkIdx), scalingDistance, radius, kernelWidth);
+                    setKernelData_(id, kernelWidth, xi);
 
                     const auto bulkKey = this->newSampleKey(bulkSample);
                     ownedSources.push_back(OwnedSource{id, lowDimElementIdx, center, (a-b).two_norm(), embeddings, specs.size(), lowDimSpec});
@@ -879,6 +979,7 @@ private:
         this->addOwnedLowDimCouplingStencils();
         this->makeExtendedSourceStencilsUnique(extendedSourceStencil_.stencil());
         fluxScalingFactor_.resize(this->idCounter_);
+        kernelWidths_.resize(this->idCounter_);
         this->finishDistributedSetup();
         this->printDistributedSetup(watch);
     }
@@ -953,7 +1054,7 @@ private:
             if (id == noId_)
             {
                 id = this->pointSourceId(record.key);
-                setFluxScalingFactor_(id, record.fluxScalingFactor);
+                setKernelData_(id, record.kernelWidth, record.fluxScalingFactor);
                 this->setAverageDistance(id, record.distance);
                 this->setPointSourceSamples(id, record.bulkSampleKey, record.lowDimSampleKey);
             }
@@ -1058,15 +1159,22 @@ private:
         }
     }
 
-    void setFluxScalingFactor_(std::size_t id, Scalar factor)
+    void setKernelData_(std::size_t id, Scalar kernelWidth, Scalar fluxScalingFactor)
     {
         if (fluxScalingFactor_.size() <= id)
             fluxScalingFactor_.resize(id + 1);
-        fluxScalingFactor_[id] = factor;
+        if (kernelWidths_.size() <= id)
+            kernelWidths_.resize(id + 1);
+        fluxScalingFactor_[id] = fluxScalingFactor;
+        kernelWidths_[id] = kernelWidth;
     }
 
     //! the flux scaling factor for the respective source id
     std::vector<Scalar> fluxScalingFactor_;
+    //! the kernel width for the respective source id
+    std::vector<Scalar> kernelWidths_;
+    //! the distance of a point source to its bulk element, averageDistanceLineGeometry if empty
+    std::function<Scalar(const GlobalPosition&, const GlobalPosition&, const BulkElementGeometry&)> averageDistanceFunction_;
 
     //! the Cartesian lookup of the interior bulk elements on distributed equidistant YaspGrids
     std::array<int, bulkDim> cells_;

@@ -12,8 +12,8 @@
  * The exchange is a membrane flux 2 pi R c (p_network - p_tissue) with the radius R of the network
  * element and a coefficient c of the network element given to the coupling manager as element data. It
  * is scaled with (1 + d) by the average distance d to the bulk element where the coupling mode provides
- * it, and with the flux scaling factor for the kernel coupling. The coupling terms can be switched off to
- * separate them from the rest of the residual.
+ * it, and for the kernel coupling with the flux scaling factor and with (1 + rho) by the kernel width rho.
+ * The coupling terms can be switched off to separate them from the rest of the residual.
  */
 #ifndef DUMUX_TEST_EMBEDDED_PARALLEL_PROBLEMS_HH
 #define DUMUX_TEST_EMBEDDED_PARALLEL_PROBLEMS_HH
@@ -40,7 +40,7 @@ auto embeddedParallelExchange(const CouplingManager& couplingManager, std::size_
                     *couplingManager.pointSourceValue(id, 0)*(p1D - p3D);
 
     if constexpr (CouplingManager::couplingMode == Embedded1d3dCouplingMode::kernel)
-        exchange *= couplingManager.fluxScalingFactor(id);
+        exchange *= couplingManager.fluxScalingFactor(id)*(1.0 + couplingManager.kernelWidth(id));
     if constexpr (CouplingManager::couplingMode == Embedded1d3dCouplingMode::kernel
                   || CouplingManager::couplingMode == Embedded1d3dCouplingMode::line
                   || CouplingManager::couplingMode == Embedded1d3dCouplingMode::average)

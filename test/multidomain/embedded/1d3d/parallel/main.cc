@@ -37,6 +37,7 @@
 #include <dumux/common/properties.hh>
 #include <dumux/discretization/elementscontainingpoint.hh>
 #include <dumux/discretization/method.hh>
+#include <dumux/geometry/distance.hh>
 #include <dumux/geometry/intersectingentities.hh>
 #include <dumux/multidomain/fvassembler.hh>
 #include <dumux/multidomain/traits.hh>
@@ -65,7 +66,12 @@ struct CouplingResult
     std::size_t numLowDimPointSources = 0;
     //! the bulk point sources the search also finds in elements that do not contain them
     std::size_t numPointSourcesNearFaces = 0;
+    //! the kernel point sources of this process whose kernel width or distance differs from the parameters
+    std::size_t numWrongKernelData = 0;
 };
+
+//! The offset of the distance function of the kernel coupling that identifies distances computed by it
+inline constexpr double distanceOffset = 10.0;
 
 /*!
  * \brief The coupling part of the residual for two solution states
@@ -89,6 +95,12 @@ CouplingResult computeCoupling(const BulkGridView& bulkGridView, const LowDimGri
     { values[0] = 1.0 + lowDimGridGeometry->element(eIdx).geometry().center()[1]; });
     couplingManager->setPointSourceValues(1, [](const auto& source, std::span<double> values)
     { values[0] = 1.0 + 0.5*source.quadratureWeight(); });
+
+    [[maybe_unused]] const bool offsetSegmentDistance = getParam<bool>("Test.OffsetSegmentDistance", false);
+    if constexpr (CouplingManager::couplingMode == Embedded1d3dCouplingMode::kernel)
+        if (offsetSegmentDistance)
+            couplingManager->setAverageDistanceFunction([](const auto& a, const auto& b, const auto& geometry)
+            { return averageDistanceSegmentGeometry(a, b, geometry) + distanceOffset; });
 
     using BulkProblem = GetPropType<BulkTypeTag, Properties::Problem>;
     using LowDimProblem = GetPropType<LowDimTypeTag, Properties::Problem>;
@@ -140,6 +152,23 @@ CouplingResult computeCoupling(const BulkGridView& bulkGridView, const LowDimGri
         if (intersectingEntities(source.position(), bulkGridGeometry->boundingBoxTree()).size()
             != elementsContainingPoint(*bulkGridGeometry, source.position()).size())
             ++result.numPointSourcesNearFaces;
+
+    if constexpr (CouplingManager::couplingMode == Embedded1d3dCouplingMode::kernel)
+    {
+        const auto factor = getParam<double>("MixedDimension.KernelWidthFactor");
+        const auto minRadius = getParam<double>("MixedDimension.MinKernelRadius", 0.0);
+        const auto check = [&](std::size_t id)
+        {
+            const auto width = std::max(factor*couplingManager->radius(id), minRadius);
+            if (std::abs(couplingManager->kernelWidth(id) - width) > 1e-14*width)
+                ++result.numWrongKernelData;
+            if (offsetSegmentDistance && !(couplingManager->averageDistance(id) >= distanceOffset))
+                ++result.numWrongKernelData;
+        };
+        for (const auto& source : couplingManager->lowDimPointSources())
+            check(source.id());
+        couplingManager->forEachBulkElementSourceId([&](std::size_t, std::size_t id){ check(id); });
+    }
 
     for (int state = 0; state < 2; ++state)
     {
@@ -236,6 +265,11 @@ int main(int argc, char** argv)
         fail("bulk point sources " + std::to_string(distributed.numBulkPointSources) + " instead of " + std::to_string(reference.numBulkPointSources));
     if (distributed.numLowDimPointSources != reference.numLowDimPointSources)
         fail("lower-dimensional point sources " + std::to_string(distributed.numLowDimPointSources) + " instead of " + std::to_string(reference.numLowDimPointSources));
+
+    if (reference.numWrongKernelData > 0)
+        fail("sequential: " + std::to_string(reference.numWrongKernelData) + " kernel widths or distances differ from the parameters");
+    if (distributed.numWrongKernelData > 0)
+        fail("distributed: " + std::to_string(distributed.numWrongKernelData) + " kernel widths or distances differ from the parameters");
 
     using BulkGridGeometry = GetPropType<BulkTypeTag, Properties::GridGeometry>;
     if constexpr (DiscretizationMethods::isCVFE<typename BulkGridGeometry::DiscretizationMethod>)

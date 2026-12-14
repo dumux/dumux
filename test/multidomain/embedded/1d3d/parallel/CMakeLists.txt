@@ -130,6 +130,14 @@ dumux_add_test(NAME test_md_embedded_1d3d_parallel_kernel_tpfatpfa_order3
                TIMEOUT 1200
                CMD_ARGS params.input -Network.Partition Bisection -MixedDimension.KernelIntegrationOrder 3)
 
+dumux_add_test(NAME test_md_embedded_1d3d_parallel_kernel_tpfatpfa_minradius
+               TARGET test_md_embedded_1d3d_parallel_kernel_tpfatpfa
+               LABELS multidomain multidomain_embedded parallel
+               CMAKE_GUARD "( dune-foamgrid_FOUND AND MPI_FOUND )"
+               MPI_RANKS 1 2 4
+               TIMEOUT 1200
+               CMD_ARGS params.input -Network.Partition Bisection -MixedDimension.MinKernelRadius 0.08 -Test.OffsetSegmentDistance true)
+
 dumux_add_test(NAME test_md_embedded_1d3d_parallel_kernel_boxbox
                SOURCES main.cc
                LABELS multidomain multidomain_embedded parallel
@@ -138,6 +146,14 @@ dumux_add_test(NAME test_md_embedded_1d3d_parallel_kernel_boxbox
                MPI_RANKS 1 2 4
                TIMEOUT 1200
                CMD_ARGS params.input -Tissue.Grid.Overlap 0 -Network.Grid.Overlap 0 -Network.Partition Bisection)
+
+dumux_add_test(NAME test_md_embedded_1d3d_parallel_kernel_boxbox_minradius
+               TARGET test_md_embedded_1d3d_parallel_kernel_boxbox
+               LABELS multidomain multidomain_embedded parallel
+               CMAKE_GUARD "( dune-foamgrid_FOUND AND MPI_FOUND )"
+               MPI_RANKS 1 2 4
+               TIMEOUT 1200
+               CMD_ARGS params.input -Tissue.Grid.Overlap 0 -Network.Grid.Overlap 0 -Network.Partition Bisection -MixedDimension.MinKernelRadius 0.08 -Test.OffsetSegmentDistance true)
 
 dumux_add_test(NAME test_md_embedded_1d3d_parallel_line_gradedtpfa
                SOURCES main.cc
