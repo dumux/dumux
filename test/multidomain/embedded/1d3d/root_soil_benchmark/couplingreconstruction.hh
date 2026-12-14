@@ -149,7 +149,6 @@ namespace Dumux::RootSoil {
 template<class PcKrSwCurve>
 class CouplingReconstruction
 {
-    using CacheStorage = std::vector<std::vector<std::pair<std::size_t, Detail::RootSoil::SourceCache>>>;
 public:
     CouplingReconstruction()
     {
@@ -179,7 +178,11 @@ public:
     {
         const auto& tf = transformation_;
         const auto psi0 = tf.computeTransformed(p0);
-        const auto sourceFactor = (std::log(kernelRadius/rootRadius) - 0.5 + 0.5*delta*delta/kernelRadius/kernelRadius)*viscosity/(2.0*M_PI*K_);
+        // the radially symmetric solution around the root at distance delta, inside or outside of the kernel support
+        const auto shapeFactor = delta < kernelRadius
+            ? std::log(kernelRadius/rootRadius) - 0.5 + 0.5*delta*delta/(kernelRadius*kernelRadius)
+            : std::log(delta/rootRadius);
+        const auto sourceFactor = shapeFactor*viscosity/(2.0*M_PI*K_);
 
         const auto residual = [&](const double psBar){
             const auto sourceTerm = sourceFactor*2.0*M_PI*rootRadius*Kr*(psBar - pRoot);
@@ -189,60 +192,40 @@ public:
         return findScalarRootBrent(-2.5e7, 1.0e5, residual, nonlinearSolverTolerance_, 20000);
     }
 
+    /*!
+     * \brief The source of the point source with id sourceId
+     * \note With the cache enabled, the last values of every point source are reused if the pressures are the same.
+     */
     double computeSource(const double p0, const double pRoot,
                          const double kernelRadius, const double rootRadius,
                          const double Kr, const double density, const double viscosity,
                          const std::size_t sourceId,
                          const double delta) const
     {
-        const auto psBar = computePsBar(p0, pRoot, kernelRadius, rootRadius, Kr, density, viscosity, sourceId, delta);
-        return -2.0*M_PI*rootRadius*Kr*(psBar - pRoot)*density;
-    }
-
-    // try to be smart and use a cache to reduce nonlinear solves
-    double computeSource(std::size_t bEIdx, std::size_t lEIdx,
-                         const double p0, const double pRoot,
-                         const double kernelRadius, const double rootRadius,
-                         const double Kr, const double density, const double viscosity,
-                         const std::size_t sourceId,
-                         const double delta) const
-    {
-        if (!sourceCache_)
-            return computeSource(p0, pRoot, kernelRadius, rootRadius, Kr, density, viscosity, sourceId, delta);
-
-        auto& cacheLine = (*sourceCache_)[lEIdx];
-        auto bIt = std::find_if(cacheLine.begin(), cacheLine.end(), [&](const auto& p){ return p.first == bEIdx; });
-        if (bIt == cacheLine.end())
-            DUNE_THROW(Dune::InvalidStateException, "Source cache does not exist for index pair (l,b): " << lEIdx << "," << bEIdx);
-
-        return bIt->second(p0, pRoot, [&](const auto p0_, const auto pRoot_)
+        const auto source = [&](const double p0_, const double pRoot_)
         {
             const auto psBar = computePsBar(p0_, pRoot_, kernelRadius, rootRadius, Kr, density, viscosity, sourceId, delta);
             return -2.0*M_PI*rootRadius*Kr*(psBar - pRoot_)*density;
-        });
+        };
+
+        if (!cacheEnabled_)
+            return source(p0, pRoot);
+
+        if (sourceCache_.size() <= sourceId)
+            sourceCache_.resize(sourceId + 1);
+        return sourceCache_[sourceId](p0, pRoot, source);
     }
 
     const  Dumux::Detail::RootSoil::KirchhoffTransformationCached& transformation() const
     { return transformation_; }
 
-    template<class CouplingManager>
-    void enableCache(const CouplingManager& couplingManager)
-    {
-        // create a cache vector for each low dim element
-        // the vector shall contain one element for each coupled bulk element (where p0 is measured)
-        const auto& lowDimGG = couplingManager.problem(CouplingManager::lowDimIdx).gridGeometry();
-        sourceCache_ = std::make_unique<CacheStorage>(lowDimGG.numDofs());
-        // lets use the stencil to find these coupled elements (probably only works for tpfa)
-        for (std::size_t lowDimElementIdx = 0; lowDimElementIdx < sourceCache_->size(); ++lowDimElementIdx)
-        {
-            const auto& couplingStencil = couplingManager.couplingStencils(CouplingManager::lowDimIdx).at(lowDimElementIdx);
-            (*sourceCache_)[lowDimElementIdx].reserve(couplingStencil.size());
-            for (std::size_t bulkElementIdx : couplingStencil)
-                (*sourceCache_)[lowDimElementIdx].emplace_back(bulkElementIdx, Detail::RootSoil::SourceCache{});
-        }
-    }
+    //! Reuse the sources of the point sources for unchanged pressures (not thread-safe)
+    void enableCache()
+    { cacheEnabled_ = true; }
+
 private:
-    std::unique_ptr<CacheStorage> sourceCache_;
+    bool cacheEnabled_ = false;
+    mutable std::vector<Detail::RootSoil::SourceCache> sourceCache_;
 
     Detail::RootSoil::KirchhoffTransformationCached transformation_;
     double K_, porosity_;

@@ -74,7 +74,6 @@ public:
         else DUNE_THROW(Dune::InvalidStateException, "Unknown BCType: " << bcType);
 
         bcSmoothingParam_ = getParam<Scalar>("BoundaryConditions.SmoothingK", 0.1);
-        kernelWidthFactor_ = getParam<Scalar>("MixedDimension.KernelWidthFactor");
     }
 
     const std::string& name() const
@@ -152,17 +151,15 @@ public:
         const Scalar p0 = this->couplingManager().bulkPriVars(id)[Indices::pressureIdx];
         const Scalar pRoot = this->couplingManager().lowDimPriVars(id)[Indices::pressureIdx];
         const Scalar radius = this->couplingManager().radius(id);
-        const auto lEIdx = this->couplingManager().pointSourceData(id).lowDimElementIdx();
-        const auto bEIdx = this->couplingManager().pointSourceData(id).bulkElementIdx();
-        const Scalar Kr = this->spatialParams().Kr(lEIdx);
-        const Scalar kernelRadius = kernelWidthFactor_*radius;
-        const Scalar density = 1000;
-        const Scalar viscosity = 1e-3;
+        const Scalar Kr = this->couplingManager().Kr(id);
+        const Scalar kernelRadius = this->couplingManager().kernelWidth(id);
+        const Scalar density = elemVolVars[scv].density();
+        const Scalar viscosity = elemVolVars[scv].viscosity();
         const Scalar delta = this->couplingManager().averageDistance(id);
 
         // sink defined as radial flow Jr * density [m^2 s-1]* [kg m-3]
         const auto sourceValue = -1.0*this->couplingManager().reconstruction().computeSource(
-            bEIdx, lEIdx, p0, pRoot, kernelRadius, radius, Kr, density, viscosity, id, delta
+            p0, pRoot, kernelRadius, radius, Kr, density, viscosity, id, delta
         );
         source = sourceValue*source.quadratureWeight()*source.integrationElement();
     }
@@ -253,7 +250,6 @@ public:
 private:
     Scalar initialRootPressure_, criticalCollarPressure_, dailyTranspirationRate_;
     Scalar time_;
-    Scalar kernelWidthFactor_;
 
     BCType bcType_;
     Scalar bcSmoothingParam_;

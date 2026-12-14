@@ -149,7 +149,7 @@ int main(int argc, char** argv)
     lowDimProblem->computePointSourceMap();
 
     // enable source cache
-    couplingReconstruction->enableCache(*couplingManager);
+    couplingReconstruction->enableCache();
 
     // the grid variables
     using BulkGridVariables = GetPropType<BulkTypeTag, Properties::GridVariables>;
