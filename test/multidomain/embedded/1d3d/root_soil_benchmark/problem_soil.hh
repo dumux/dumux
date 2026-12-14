@@ -43,6 +43,7 @@ class SoilProblem : public PorousMediumFlowProblem<TypeTag>
     using PointSource = GetPropType<TypeTag, Properties::PointSource>;
     using Indices = typename GetPropType<TypeTag, Properties::ModelTraits>::Indices;
     using CouplingManager = GetPropType<TypeTag, Properties::CouplingManager>;
+    using FluidSystem = GetPropType<TypeTag, Properties::FluidSystem>;
 
 public:
     SoilProblem(std::shared_ptr<const GridGeometry> gridGeometry,
@@ -64,7 +65,6 @@ public:
             pcTop_ = nonwettingReferencePressure() - pw;
         }
 
-        kernelWidthFactor_ = getParam<Scalar>("MixedDimension.KernelWidthFactor");
     }
 
     const std::string& name() const
@@ -101,17 +101,15 @@ public:
             const Scalar p0 = this->couplingManager().bulkPriVars(id)[Indices::pressureIdx];
             const Scalar pRoot = this->couplingManager().lowDimPriVars(id)[Indices::pressureIdx];
             const Scalar radius = this->couplingManager().radius(id);
-            const Scalar kernelRadius = kernelWidthFactor_*radius;
+            const Scalar kernelRadius = this->couplingManager().kernelWidth(id);
             const Scalar Kr = this->couplingManager().Kr(id);
-            const Scalar density = 1000;
-            const Scalar viscosity = 1e-3;
+            const Scalar density = elemVolVars[scv].density(FluidSystem::liquidPhaseIdx);
+            const Scalar viscosity = elemVolVars[scv].viscosity(FluidSystem::liquidPhaseIdx);
             const Scalar delta = this->couplingManager().averageDistance(id);
 
             // sink defined as radial flow Jr * density [m^2 s-1]* [kg m-3]
-            const auto lEIdx = this->couplingManager().pointSourceData(id).lowDimElementIdx();
-            const auto bEIdx = this->couplingManager().pointSourceData(id).bulkElementIdx();
             const auto sourceValue = this->couplingManager().reconstruction().computeSource(
-                bEIdx, lEIdx, p0, pRoot, kernelRadius, radius, Kr, density, viscosity, id, delta
+                p0, pRoot, kernelRadius, radius, Kr, density, viscosity, id, delta
             );
             values[Indices::conti0EqIdx] += sourceValue*weight;
         }
@@ -165,7 +163,6 @@ public:
 
 private:
     Scalar pcTop_;
-    Scalar kernelWidthFactor_;
 
     static constexpr Scalar eps_ = 1.5e-7;
     std::string name_;
