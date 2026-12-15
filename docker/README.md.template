@@ -11,7 +11,7 @@ You created the Docker image ${dockerTag}. Next steps:
   Look at the Registry tab of your dumux module for help.
 
 * Replace the image name in docker_${dockerTag}.sh with the actual image name
-  e.g. git.iws.uni-stuttgart.de:4567/dumux-pub/koch2017a.
+  e.g. registry.bwgit.de/hub/dumux/pub/koch2017a.
 
 * [Optional] Add the Dockerfile to the git repository.
 

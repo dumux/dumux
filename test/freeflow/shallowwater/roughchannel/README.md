@@ -54,7 +54,7 @@ The grid of `params.input` has 500 cells along and 5 cells across the channel. T
 the normal flow and runs up to $t = 900$ s with time steps of up to 60 s. On this grid, the $L^2$ error of
 the depth at $t = 900$ s differs from that of the steady state by $3 \cdot 10^{-4}$ of its value. The test
 `test_shallowwater_roughchannel` compares the solution with a reference solution. The example
-[shallowwaterfriction](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/shallowwaterfriction/README.md)
+[shallowwaterfriction](https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/shallowwaterfriction/README.md)
 explains the implementation of this setup, there starting from a depth of 1 m and water at rest.
 
 **Results**

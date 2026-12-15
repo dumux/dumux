@@ -35,7 +35,7 @@ This style guide is taken, modified and enhanced from [DUNE](https://dune-projec
 * All documentation must be written in English.
 * If your code is based on anything published in a book or paper, make sure to properly cite it in the documentation!
 * Document any assumptions that go into your code (see section on `Comments`)
-* We use Doxygen to generate documentation from the source code. Detailed instructions can be found [here](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/blob/master/doc/doxygen/README.md).
+* We use Doxygen to generate documentation from the source code. Detailed instructions can be found [here](https://bwgit.de/hub/dumux/dumux/blob/master/doc/doxygen/README.md).
 
     ```c++
     int lineOfCode = 1; // Short comment on line of code 1 that will _not_ show in doxygen
@@ -60,7 +60,7 @@ This style guide is taken, modified and enhanced from [DUNE](https://dune-projec
     #ifndef DUMUX_HEADERGUARD_HH
     #define DUMUX_HEADERGUARD_HH
     ```
-    where `GroupName` is a doxygen module group, click [here](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/tree/master/doc/doxygen/groups) for an overview of existing groups.
+    where `GroupName` is a doxygen module group, click [here](https://bwgit.de/hub/dumux/dumux/-/tree/master/doc/doxygen/groups) for an overview of existing groups.
     Test sources are not part of the doxygen documentation and have no `\ingroup`.
 
 * Each class should be documented using the following style:

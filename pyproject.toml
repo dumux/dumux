@@ -41,7 +41,7 @@ foamgrid = ["dune-foamgrid>=2.11"]
 
 [project.urls]
 Homepage = "https://dumux.org"
-Source = "https://git.iws.uni-stuttgart.de/dumux-repositories/dumux"
+Source = "https://bwgit.de/hub/dumux/dumux"
 
 [tool.scikit-build]
 minimum-version = "build-system.requires"

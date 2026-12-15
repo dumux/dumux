@@ -11,7 +11,7 @@ If you decide to contribute to DuMu<sup>x</sup>, please read this contribution g
 
 ## Style guide
 
-When contributing code to DuMu<sup>x</sup> please follow the [style guide](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/doc/styleguide.md). Your work will enjoy much smoother sailing if you stick to it with your changes. DuMu<sup>x</sup> is a pretty large project, and a consistent way of doing things really helps a lot when trying to find your way around the code.
+When contributing code to DuMu<sup>x</sup> please follow the [style guide](https://bwgit.de/hub/dumux/dumux/-/blob/master/doc/styleguide.md). Your work will enjoy much smoother sailing if you stick to it with your changes. DuMu<sup>x</sup> is a pretty large project, and a consistent way of doing things really helps a lot when trying to find your way around the code.
 
 ## Making changes
 
@@ -139,7 +139,7 @@ There are other methods for deprecating old interfaces, please see [(cppref/depr
 In addition, please be sure to:
 
 * mark all deprecated interfaces with the release after which the deprecated interface will be removed, and
-* add a detailed description of the changes made to the [changelog](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/CHANGELOG.md)
+* add a detailed description of the changes made to the [changelog](https://bwgit.de/hub/dumux/dumux/-/blob/master/CHANGELOG.md)
 
 **In some more complicated cases,** guaranteeing backwards compatibility for all possible
 cases is not feasible, or would require enormous intrusive changes. In this case, we recommend you do the following:

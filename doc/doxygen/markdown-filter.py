@@ -19,7 +19,7 @@ assert exists(MAIN_README)
 
 def _get_file_gitlab_url(path: str) -> str:
     return (
-        "https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/"
+        "https://bwgit.de/hub/dumux/dumux/"
         "-/blob/master/"
         f"{path}"
         "?ref_type=heads"

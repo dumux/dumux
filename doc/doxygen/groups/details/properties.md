@@ -19,7 +19,7 @@ illustrated by self-contained examples.
 # How to use the property system
 
 All source files which use the property system should include
-the header file [dumux/common/properties.hh](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/dumux/common/properties.hh).
+the header file [dumux/common/properties.hh](https://bwgit.de/hub/dumux/dumux/-/blob/master/dumux/common/properties.hh).
 Declaration of type tags and property tags as well as defining properties must be done inside the
 namespace Dumux::Properties.
 

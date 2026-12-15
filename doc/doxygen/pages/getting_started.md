@@ -7,7 +7,7 @@
 With all basic requirements installed, DuMux can be setup with via a Python script:
 
 ```bash
-wget https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/raw/master/bin/installdumux.py
+wget https://bwgit.de/hub/dumux/dumux/-/raw/master/bin/installdumux.py
 python3 installdumux.py
 ```
 
@@ -42,7 +42,7 @@ For this example it is assumed that you have a folder with a similar structure:
 
 You will automatically have such a folder structure if you followed the [installation instructions](installation.md) or used the Python installation script.
 
-We want to run an example, in which we first compute a single phase fluid flow field with heterogeneous permeability field, and then run a tracer transport simulation with the computed velocity field. A detailed example description can be found [here](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/tree/master/examples).
+We want to run an example, in which we first compute a single phase fluid flow field with heterogeneous permeability field, and then run a tracer transport simulation with the computed velocity field. A detailed example description can be found [here](https://bwgit.de/hub/dumux/dumux/tree/master/examples).
 First, we change to the example's directory:
 
 ```bash
@@ -172,5 +172,5 @@ This result visualized with ParaView should look something like this:
 
 ## Next steps
 
-To learn more about DuMux, we highly recommend the [DuMux course](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux-course). During the [exercises](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux-course/tree/master/exercises) you get a deeper insight into the structure of DuMux and its different applications.
-Furthermore, DuMux contains several [documented example applications](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/README.md).
+To learn more about DuMux, we highly recommend the [DuMux course](https://bwgit.de/hub/dumux/dumux-course). During the [exercises](https://bwgit.de/hub/dumux/dumux-course/tree/master/exercises) you get a deeper insight into the structure of DuMux and its different applications.
+Furthermore, DuMux contains several [documented example applications](https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/README.md).

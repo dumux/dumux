@@ -39,12 +39,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
         <tab type="user" url="@ref benchmark-henry" visible="yes" title="Henry Saltwater Intrusion" intro=""/>
         <tab type="user" url="@ref benchmark-heatpipe-udell" visible="yes" title="Udell's Heat Pipe" intro=""/>
         <tab type="user" url="@ref benchmark-1pni-conduction" visible="yes" title="Semi-Infinite 1D Heat Conduction" intro=""/>
-        <tab type="user" url="https://git.iws.uni-stuttgart.de/dumux-appl/dumux-spe11" visible="yes" title="SPE 11 CSP" intro=""/>
-        <tab type="user" url="https://git.iws.uni-stuttgart.de/dumux-appl/dumux-spe10" visible="yes" title="SPE 10 CSP" intro=""/>
+        <tab type="user" url="https://bwgit.de/hub/dumux/appl/dumux-spe11" visible="yes" title="SPE 11 CSP" intro=""/>
+        <tab type="user" url="https://bwgit.de/hub/dumux/appl/dumux-spe10" visible="yes" title="SPE 10 CSP" intro=""/>
         <tab type="user" url="@ref benchmark-2pve-radial-injection" visible="yes" title="Radial injection" intro=""/>
       </tab>
       <tab type="usergroup" url="@ref free-flow-benchmarks" visible="yes" title="Free flow" intro="">
-        <tab type="user" url="https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/liddrivencavity/README.md" visible="yes" title="Shear-driven cavity" intro=""/>
+        <tab type="user" url="https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/liddrivencavity/README.md" visible="yes" title="Shear-driven cavity" intro=""/>
         <tab type="user" url="@ref benchmark-taylor-couette" visible="yes" title="Taylor-Couette" intro=""/>
       </tab>
       <tab type="usergroup" url="@ref shallow-water-benchmarks" visible="yes" title="Shallow water" intro="">

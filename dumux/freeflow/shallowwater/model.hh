@@ -43,7 +43,7 @@
  * \f$ z \f$ is the bed surface (in \f$ m \f$), \f$ \tau_{x} \f$ and \f$ \tau_{y} \f$  the bottom shear stress (in \f$ Nm^{-2} \f$) in x- an y-direction, respectively.
  * \f$ \rho \f$ is the water density (in \f$ kgm^{-3} \f$). The bed slope source term \f$ \mathbf{S_b} \f$ is covered by the hydrostatic reconstruction
  * within the flux computation and must therefore not be treated separately within the computation of the source terms.
- * On the contrary, the bottom friction source term must be implemented in the problem (have a look at <a href="https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/examples/shallowwaterfriction/README.md" target="_blank">the shallow water example</a>).
+ * On the contrary, the bottom friction source term must be implemented in the problem (have a look at <a href="https://bwgit.de/hub/dumux/dumux/-/blob/master/examples/shallowwaterfriction/README.md" target="_blank">the shallow water example</a>).
  *
  * When using a fully implicit Euler time discretization, note the following:
  * Large time step sizes (CFL > 1) can lead to a strong smearing of sharp fronts.

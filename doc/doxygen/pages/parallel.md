@@ -146,4 +146,4 @@ The multidomain framework and simulations using the multidomain framework do not
 Some coupling managers (e.g. Dumux::Embedded1d3dCouplingManager) support multi-threaded assembly.
 
 Some operations may require manual communication. See, for example,
-the [diffusion example](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/tree/master/examples/diffusion) for an example of manual communication to create a random initial solution that is consistent across all processes.
+the [diffusion example](https://bwgit.de/hub/dumux/dumux/-/tree/master/examples/diffusion) for an example of manual communication to create a random initial solution that is consistent across all processes.

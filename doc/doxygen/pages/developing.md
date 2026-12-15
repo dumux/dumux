@@ -3,20 +3,20 @@
 ## Communicate with DuMux Developers
 
 ### Issues and Bug Tracking
-The bug-tracking system via [GitLab Issues](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/issues)
+The bug-tracking system via [GitLab Issues](https://bwgit.de/hub/dumux/dumux/issues)
 offers the possibility to report bugs, discuss new development requests, or ask questions.
 Feel free to register (if you don't have an account yet) and to contribute by opening an issue.
 
 ### Commits, Merges requests
 To be up-to-date with the latest changes made to any git-repository, you can use RSS Feeds.
-Simply navigate to [Issues](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/issues)
-or [Activity](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/activity)
+Simply navigate to [Issues](https://bwgit.de/hub/dumux/dumux/issues)
+or [Activity](https://bwgit.de/hub/dumux/dumux/activity)
 and hit the RSS subscribe button on the top right.
 
 ### Automatic Testing
 The automatic testing using `Gitlab-CI` helps to constantly check the
 DuMux problems for compiling and running correctly. An overview over
-[recently run pipelines is available on GitLab](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/pipelines).
+[recently run pipelines is available on GitLab](https://bwgit.de/hub/dumux/dumux/-/pipelines).
 `Gitlab-CI` is configured via the `.gitlab-ci.yml` file in the project root directory.
 
 ### Mailing List
@@ -28,13 +28,13 @@ to be informed about upcoming releases, events, and see other peoples questions 
 ### Coding Guidelines
 Writing code in a readable manner is very important, especially
 for future code developers (e.g. for adding features, debugging, etc.).
-Therefore, we have a [contribution guide](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/CONTRIBUTING.md)
-iuncluding a [style guide](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/doc/styleguide.md)
+Therefore, we have a [contribution guide](https://bwgit.de/hub/dumux/dumux/-/blob/master/CONTRIBUTING.md)
+iuncluding a [style guide](https://bwgit.de/hub/dumux/dumux/-/blob/master/doc/styleguide.md)
 and tips on how to contribute effectively.
 
 ## Various tips and tricks
 In the following, we mention a couple of tips & tricks. There is also
-a [small Wiki](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/wikis/home) containing more.
+a [small Wiki](https://bwgit.de/hub/dumux/dumux/-/wikis/home) containing more.
 
 ### Optimized computation vs debugging
 Dune and DuMux are built with the help of `dunecontrol`.

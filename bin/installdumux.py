@@ -57,7 +57,7 @@ parser.add_argument(
 )
 parser.add_argument(
     "--dumux-git-group-url",
-    default="https://git.iws.uni-stuttgart.de/dumux-repositories",
+    default="https://bwgit.de/hub/dumux",
     help="Base URL for DuMux repositories",
 )
 args = vars(parser.parse_args())
