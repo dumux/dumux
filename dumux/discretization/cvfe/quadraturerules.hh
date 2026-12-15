@@ -17,6 +17,7 @@
 #include <dune/common/std/type_traits.hh>
 #include <dune/geometry/quadraturerules.hh>
 
+#include <dumux/common/math.hh>
 #include <dumux/common/tag.hh>
 #include <dumux/common/indextraits.hh>
 #include <dumux/common/typetraits/griddiscretization.hh>
@@ -164,6 +165,33 @@ using BaseIpData = Dumux::CVFE::InterpolationPointData<
         typename GridView::template Codim<0>::Entity::Geometry::GlobalCoordinate
     >;
 
+/*!
+ * \brief The unit normal of a face geometry at a quadrature point, oriented like the mean normal of the face
+ *
+ * A face of a three-dimensional grid is in general not planar, e.g. the sub-control-volume faces of distorted hexahedra.
+ * Its normal varies over the face, and the quadrature weights (the integration element of the face geometry times the
+ * reference weights) sum up to the vector area only together with the normal at each point. With the mean normal at all
+ * points, the weighted normals of a closed control volume do not sum to zero and constant fluxes are not balanced.
+ * In one- and two-dimensional grids, the faces are straight and the mean normal is returned.
+ */
+template<class FaceGeometry, class GlobalPosition>
+GlobalPosition faceUnitNormal(const FaceGeometry& faceGeometry,
+                              const typename FaceGeometry::LocalCoordinate& local,
+                              const GlobalPosition& meanNormal)
+{
+    if constexpr (FaceGeometry::mydimension == 2 && FaceGeometry::coorddimension == 3)
+    {
+        const auto jacobianTransposed = faceGeometry.jacobianTransposed(local);
+        auto normal = crossProduct(GlobalPosition(jacobianTransposed[0]), GlobalPosition(jacobianTransposed[1]));
+        normal /= normal.two_norm();
+        if (normal*meanNormal < 0.0)
+            normal *= -1.0;
+        return normal;
+    }
+    else
+        return meanNormal;
+}
+
 } // end namespace Detail
 
 //! Midpoint quadrature for scv
@@ -263,7 +291,7 @@ auto quadratureRule(const FVElementGeometry& fvGeometry,
             const auto ipLocal = elementGeo.local(ipGlobal);
             return QuadraturePointData<QFaceIpData>{
                 qp.weight() * Extrusion::integrationElement(scvfGeo, qp.position()),
-                QFaceIpData(idx, normal, scvfIndex, ipLocal, ipGlobal)
+                QFaceIpData(idx, Detail::faceUnitNormal(scvfGeo, qp.position(), normal), scvfIndex, ipLocal, ipGlobal)
             };
         });
 }
@@ -382,7 +410,7 @@ auto quadratureRule(const FVElementGeometry& fvGeometry,
             const auto ipLocal = elementGeo.local(ipGlobal);
             return Dumux::QuadraturePointData<QFaceIpData>{
                 qp.weight() * Extrusion::integrationElement(isGeometry, qp.position()),
-                QFaceIpData(idx, normal, bFlag, index, ipLocal, ipGlobal)
+                QFaceIpData(idx, Detail::faceUnitNormal(isGeometry, qp.position(), normal), bFlag, index, ipLocal, ipGlobal)
             };
         });
 }
@@ -436,7 +464,7 @@ auto quadratureRule(const FVElementGeometry& fvGeometry,
             const auto ipLocal = elementGeo.local(ipGlobal);
             return QuadraturePointData<QBFIpData>{
                 qp.weight() * Extrusion::integrationElement(bfGeo, qp.position()),
-                QBFIpData(idx, normal, bfIdx, ipLocal, ipGlobal)
+                QBFIpData(idx, Detail::faceUnitNormal(bfGeo, qp.position(), normal), bfIdx, ipLocal, ipGlobal)
             };
         });
 }
