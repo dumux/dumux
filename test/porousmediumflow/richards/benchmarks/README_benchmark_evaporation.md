@@ -34,4 +34,4 @@ python run_and_plot_m22.py
 
 ## Result
 
-![evaporation_benchmark_results](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/raw/master/test/porousmediumflow/richards/benchmarks/doc/evaporation_benchmark_results.svg)
+![evaporation_benchmark_results](https://bwgit.de/hub/dumux/dumux/-/raw/master/test/porousmediumflow/richards/benchmarks/doc/evaporation_benchmark_results.svg)

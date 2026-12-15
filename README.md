@@ -26,7 +26,7 @@ Please have a look at our journal publications
 for a more detailed description of the goals, the development history,
 and motivations behind DuMu<sup>x</sup>.
 
-[![Project Status: Active – The project has reached a stable, usable state and is being actively developed.](https://www.repostatus.org/badges/latest/active.svg)](https://www.repostatus.org/#active) ![GitLab Last Commit](https://img.shields.io/gitlab/last-commit/dumux-repositories%2Fdumux?gitlab_url=https%3A%2F%2Fgit.iws.uni-stuttgart.de%2F) ![GitLab Release](https://img.shields.io/gitlab/v/release/dumux-repositories%2Fdumux?gitlab_url=https%3A%2F%2Fgit.iws.uni-stuttgart.de&label=latest%20DuMux%20release&color=72b09f)
+[![Project Status: Active – The project has reached a stable, usable state and is being actively developed.](https://www.repostatus.org/badges/latest/active.svg)](https://www.repostatus.org/#active) ![GitLab Last Commit](https://img.shields.io/gitlab/last-commit/hub%2Fdumux%2Fdumux?gitlab_url=https%3A%2F%2Fbwgit.de%2F) ![GitLab Release](https://img.shields.io/gitlab/v/release/hub%2Fdumux%2Fdumux?gitlab_url=https%3A%2F%2Fbwgit.de&label=latest%20DuMux%20release&color=72b09f)
 
 [TOC]
 
@@ -37,22 +37,22 @@ The following resources are useful to get started with DuMu<sup>x</sup>:
 * [Installation guide][d]
 * [Getting started guide](https://dumux.org/docs/doxygen/master/getting-started.html)
 * [Documentation](https://dumux.org/docs/doxygen/master/),
-* [DuMu<sup>x</sup> course materials](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux-course/tree/master),
-* [Examples](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/tree/master/examples), with detailed descriptions of code and results,
+* [DuMu<sup>x</sup> course materials](https://bwgit.de/hub/dumux/dumux-course/tree/master),
+* [Examples](https://bwgit.de/hub/dumux/dumux/tree/master/examples), with detailed descriptions of code and results,
 * [Mailing list](https://listserv.uni-stuttgart.de/mailman/listinfo/dumux),
-* [Changelog](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/blob/master/CHANGELOG.md), where all changes between different release versions are listed and explained.
+* [Changelog](https://bwgit.de/hub/dumux/dumux/blob/master/CHANGELOG.md), where all changes between different release versions are listed and explained.
 
-Some helpful code snippets are available in the [Wiki](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/wikis/home).
+Some helpful code snippets are available in the [Wiki](https://bwgit.de/hub/dumux/dumux/wikis/home).
 
-Automated testing of installation: [![installation testing pipeline](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux-test-installation/badges/main/pipeline.svg)](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux-test-installation/-/pipelines?page=1&scope=all&ref=main)
+Automated testing of installation: [![installation testing pipeline](https://bwgit.de/hub/dumux/ci/dumux-test-installation/badges/main/pipeline.svg)](https://bwgit.de/hub/dumux/ci/dumux-test-installation/-/pipelines?page=1&scope=all&ref=main)
 
 # License
 
-[![REUSE status](https://api.reuse.software/badge/git.iws.uni-stuttgart.de/dumux-repositories/dumux)](https://api.reuse.software/info/git.iws.uni-stuttgart.de/dumux-repositories/dumux)
+[![REUSE status](https://api.reuse.software/badge/bwgit.de/hub/dumux/dumux)](https://api.reuse.software/info/bwgit.de/hub/dumux/dumux)
 
 DuMu<sup>x</sup> is licensed under the terms and conditions of the GNU General
 Public License (GPL) version 3 or - at your option - any later
-version. The GPL can be [read online][e] or in the [LICENSE.md](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/afb7f2296d84fd2367c612a1084d9b47ff85a260/LICENSE.md) file
+version. The GPL can be [read online][e] or in the [LICENSE.md](https://bwgit.de/hub/dumux/dumux/-/blob/afb7f2296d84fd2367c612a1084d9b47ff85a260/LICENSE.md) file
 provided in the topmost directory of the DuMu<sup>x</sup> source code tree.
 
 Please note that DuMu<sup>x</sup>' license, unlike DUNE's, does *not* feature a
@@ -62,8 +62,8 @@ files if you want to redistribute your program to third parties. If
 this is unacceptable, please [contact us][f] for a commercial
 license.
 
-See the file [LICENSE.md](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/afb7f2296d84fd2367c612a1084d9b47ff85a260/LICENSE.md) for copying permissions.
-For a curated list of contributors, see [AUTHORS.md](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/AUTHORS.md).
+See the file [LICENSE.md](https://bwgit.de/hub/dumux/dumux/-/blob/afb7f2296d84fd2367c612a1084d9b47ff85a260/LICENSE.md) for copying permissions.
+For a curated list of contributors, see [AUTHORS.md](https://bwgit.de/hub/dumux/dumux/-/blob/master/AUTHORS.md).
 If you notice that a contributor is missing on the list,
 please [contact us][f] or open a merge request adding the name.
 
@@ -107,8 +107,8 @@ our publications:
 
 # Automated Testing
 
-* ![GitLab Release](https://img.shields.io/gitlab/v/release/dumux-repositories%2Fdumux?gitlab_url=https%3A%2F%2Fgit.iws.uni-stuttgart.de&label=latest%20DuMux%20release&color=72b09f): [![release build badge](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/badges/releases/3.10/pipeline.svg)](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/pipelines?page=1&scope=all&ref=releases/3.10)
-* ![Master branch (development / unstable)](https://img.shields.io/badge/DuMux_branch-master-72b09f): [![master build badge](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/badges/master/pipeline.svg)](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/pipelines?page=1&scope=all&ref=master)
+* ![GitLab Release](https://img.shields.io/gitlab/v/release/hub%2Fdumux%2Fdumux?gitlab_url=https%3A%2F%2Fbwgit.de&label=latest%20DuMux%20release&color=72b09f): [![release build badge](https://bwgit.de/hub/dumux/dumux/badges/releases/3.10/pipeline.svg)](https://bwgit.de/hub/dumux/dumux/-/pipelines?page=1&scope=all&ref=releases/3.10)
+* ![Master branch (development / unstable)](https://img.shields.io/badge/DuMux_branch-master-72b09f): [![master build badge](https://bwgit.de/hub/dumux/dumux/badges/master/pipeline.svg)](https://bwgit.de/hub/dumux/dumux/-/pipelines?page=1&scope=all&ref=master)
 
 DuMu<sup>x</sup> features many tests (some unit tests and test problems) that
 are continuously and automatically tested in the GitLab-CI framework (see badges).
@@ -161,11 +161,11 @@ Some tests may depend on additional optional dependencies. You can find this by 
 e.g. `HAVE_UMFPACK` means UMFPack is required (via installing Suitesparse), or `( "dune-foamgrid_FOUND" AND "dune-alugrid_FOUND" )`
 means that the test requires the additional Dune modules `dune-foamgrid` and `dune-alugrid`. For installing
 external dependencies, have a look at the [documentation](https://dumux.org/docs/doxygen/master/external-libraries.html)
-and the script [dumux/bin/installexternal.py](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/bin/installexternal.py).
+and the script [dumux/bin/installexternal.py](https://bwgit.de/hub/dumux/dumux/-/blob/master/bin/installexternal.py).
 
 ## Test coverage
 
-[![coverage report](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux-coverage/badges/master/coverage.svg)](https://pages.iws.uni-stuttgart.de/dumux-repositories/dumux-coverage/)
+[![coverage report](https://bwgit.de/hub/dumux/ci/dumux-coverage/badges/master/coverage.svg)](https://hub.bwpages.de/dumux/ci/dumux-coverage/)
 
 A weekly coverage report of the test suite is created by gcovr/gcov. The report
 currently doesn't include non-instantiated code, so the real coverage is likely lower. However,
@@ -176,20 +176,20 @@ only a few lines of code are never instantiated in the comprehensive test suite.
 [![Dumux support matrix](https://img.shields.io/matrix/dumux-support:matrix.org.svg?label=Dumux%20Support%20@%20Matrix)](https://matrix.to/#/!dKKvOPMFJwyhekAKbj:matrix.org?via=matrix.org&via=gitter.im&via=matrix.sp-codes.de)
 [![list](https://img.shields.io/badge/Dumux_Mailing_list-Subscribe_now-brightgreen)](https://listserv.uni-stuttgart.de/mailman/listinfo/dumux)
 
-Contributions are highly welcome. Please ask questions over the DuMu<sup>x</sup> support channel on Matrix or the DuMu<sup>x</sup> mailing list. Please review the [contribution guidelines](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/blob/master/CONTRIBUTING.md)
+Contributions are highly welcome. Please ask questions over the DuMu<sup>x</sup> support channel on Matrix or the DuMu<sup>x</sup> mailing list. Please review the [contribution guidelines](https://bwgit.de/hub/dumux/dumux/blob/master/CONTRIBUTING.md)
 before opening issues and merge requests.
 
 # Bug reports
 
 For bug reports or to report any detected security vulnerabilities, contact us
-over the mailing list, or file an [issue](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/issues). For bug fixes,
-feature implementations open a [merge request](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/merge_requests)
+over the mailing list, or file an [issue](https://bwgit.de/hub/dumux/dumux/issues). For bug fixes,
+feature implementations open a [merge request](https://bwgit.de/hub/dumux/dumux/merge_requests)
 or send us formatted patches.
 
 # Compatibility
 
 For a detailed description of the backward compatibility policy,
-please see [contribution guidelines](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/blob/master/CONTRIBUTING.md).
+please see [contribution guidelines](https://bwgit.de/hub/dumux/dumux/blob/master/CONTRIBUTING.md).
 
 DuMu<sup>x</sup> releases are split into major (e.g., 2.0, 3.0) and minor (e.g., 3.1, 3.2, 3.3) releases.
 Major releases are not required to maintain backward compatibility (see below)

@@ -7,7 +7,7 @@
 DuMu<sup>x</sup> builds and runs on **Linux** and **Mac** operating systems.
 Installation on Windows is possible but it is definitely not something to try if you are a beginner.
 If you use Windows, we recommend the [Ubuntu bash on Windows (WSL)](https://msdn.microsoft.com/commandline/wsl/)
-and a [guide to using Dumux with the WSL can be found in the wiki](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/wikis/Installation-of-DuMux-inside-the-Windows-Subsystem-for-Linux-(WSL)).
+and a [guide to using Dumux with the WSL can be found in the wiki](https://bwgit.de/hub/dumux/dumux/-/wikis/Installation-of-DuMux-inside-the-Windows-Subsystem-for-Linux-(WSL)).
 Alternatively, you can try to employ MinGW, Cygwin or a Linux Virtual Machine.
 
 In order to build DuMu<sup>x</sup> you need at least the following software:
@@ -36,10 +36,10 @@ Installing DuMux and DUNE via the installation script requires
 * `python3` (>= 3.7)
 
 We provide you with a Python script that facilitates setting up a Dune/DuMux directory
-tree and configures all modules using CMake. Download [installdumux.py](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/blob/master/bin/installdumux.py) and place it in a directory where you want to install Dune/DuMux, for example by running
+tree and configures all modules using CMake. Download [installdumux.py](https://bwgit.de/hub/dumux/dumux/blob/master/bin/installdumux.py) and place it in a directory where you want to install Dune/DuMux, for example by running
 
 ```bash
-wget https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/raw/master/bin/installdumux.py
+wget https://bwgit.de/hub/dumux/dumux/-/raw/master/bin/installdumux.py
 ```
 
 Executing the script creates a folder "dumux" in which all dependencies will be downloaded and built.
@@ -87,18 +87,18 @@ done
 Next, we obtain the DuMux module. To clone the latest 3.10 release version, run
 
 ```bash
-git clone -b releases/3.10 https://git.iws.uni-stuttgart.de/dumux-repositories/dumux.git
+git clone -b releases/3.10 https://bwgit.de/hub/dumux/dumux.git
 ```
 
 The master branch (developer version) can be cloned with
 
 ```bash
-git clone https://git.iws.uni-stuttgart.de/dumux-repositories/dumux.git
+git clone https://bwgit.de/hub/dumux/dumux.git
 ```
 
 Alternatively, it is also possible to download release tarballs
 from [DaRUS](https://doi.org/10.18419/darus-3788) or
-from [GitLab](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/releases).
+from [GitLab](https://bwgit.de/hub/dumux/dumux/-/releases).
 
 ### Configure and build
 

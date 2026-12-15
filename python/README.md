@@ -6,7 +6,7 @@ The DuMu<sup>x</sup> Python bindings have two objectives
 
 The current Python bindings are far from complete and only cover a
 a small subset of DuMu<sup>x</sup> functionality
-(see [test/python](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/tree/master/test/python)
+(see [test/python](https://bwgit.de/hub/dumux/dumux/-/tree/master/test/python)
 for some example Python scripts).
 The binding are experimental until further notice which means
 the API might undergo unannounced changes breaking backwards
@@ -123,7 +123,7 @@ python3 dumux/test/python/test_gridgeometry.py
 ## DuMux Python example
 
 As an example of how to use the Python bindings have a look at this
-[Python script solving a problem with one-phase flow in porous media](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/tree/master/test/python/test_1p.py).
+[Python script solving a problem with one-phase flow in porous media](https://bwgit.de/hub/dumux/dumux/-/tree/master/test/python/test_1p.py).
 
 <!--DOXYGEN_ONLY @include test_1p.py-->
 

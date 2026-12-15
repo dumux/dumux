@@ -226,12 +226,12 @@ parser.add_argument("--opm-branch", default="release/2022.10", help="Opm branch 
 parser.add_argument("--mmesh-branch", default="release/1.4", help="Mmesh branch to be checked out.")
 parser.add_argument(
     "--dumux-legacy-git-group-url",
-    default="https://git.iws.uni-stuttgart.de/dumux-repositories",
-    help="Base URL for DuMux repositories of old instance.",
+    default="https://bwgit.de/hub/dumux/appl",
+    help="Base URL for legacy DuMux repositories.",
 )
 parser.add_argument(
     "--dumux-git-group-url",
-    default="https://git.iws.uni-stuttgart.de/dumux-repositories",
+    default="https://bwgit.de/hub/dumux",
     help="Base URL for DuMux repositories.",
 )
 

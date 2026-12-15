@@ -7,7 +7,7 @@ SPDX-License-Identifier: CC0-1.0
 This form is for release issue ONLY!
 If you're looking for help check out the [readme](/README.md).
 -->
-This a release issue template with a checklist based on [Release Manager Tasks](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/wikis/Release-Manager-Tasks). Check there for details on each task.
+This a release issue template with a checklist based on [Release Manager Tasks](https://bwgit.de/hub/dumux/dumux/-/wikis/Release-Manager-Tasks). Check there for details on each task.
 # [5 Weeks] prior to the release:
 - [ ]  Call a meeting
 - [ ]  Assign developers to the major subtasks
@@ -17,7 +17,7 @@ This a release issue template with a checklist based on [Release Manager Tasks](
     - Course:
     - Examples:
     - Website:
-- [ ]  Create a group (dumux-repositories) milestone in GitLab
+- [ ]  Create a group (hub/dumux) milestone in GitLab
 - [ ]  Fix planned [Dune] and compiler compatibility
 - [ ]  Go through all existing Gitlab tasks ([issues] or [MRs])
 - [ ]  Assign the open [issues] and [MRs] to the developers

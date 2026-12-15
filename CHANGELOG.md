@@ -177,7 +177,7 @@ or a single-index `periodicDofMap()` still work with the assemblers and trigger 
 - __Embedded coupling__: `Embedded1d3dCouplingManagerBase::lowDimVolume`, `lowDimVolumeFraction` and `computeLowDimVolumeFractions` are deprecated and will be removed after release 3.11. They are not a general implementation: the volume of the cylinder around a segment is counted in full in each bulk element containing the segment (so several times for a segment on a face or an edge) and is not counted in the bulk elements that the cylinder reaches beyond the segment. The values are unchanged during the deprecation period. Use `EmbeddedCoupling::lowDimVolumePerBulkElement` from `dumux/multidomain/embedded/lowdimvolume.hh`.
 
 ### Removed
-- __FreeFlow__: The previous implementation of the staggered grid is moved to the new dumux-repository [dumux-old-staggered](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux-old-staggered). A newer implementation (introduced in DuMu<sup>x</sup> 3.5) of the staggered grid using the coupling manager is still available on [dumux](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux). While the newer implementation covers most of the models that were previously implemented for the old-staggered, turbulence models and higher order schemes are currently only available on [dumux-old-staggered](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux-old-staggered).
+- __FreeFlow__: The previous implementation of the staggered grid is moved to the new dumux-repository [dumux-old-staggered](https://bwgit.de/hub/dumux/appl/dumux-old-staggered). A newer implementation (introduced in DuMu<sup>x</sup> 3.5) of the staggered grid using the coupling manager is still available on [dumux](https://bwgit.de/hub/dumux/dumux). While the newer implementation covers most of the models that were previously implemented for the old-staggered, turbulence models and higher order schemes are currently only available on [dumux-old-staggered](https://bwgit.de/hub/dumux/appl/dumux-old-staggered).
 - __Testing__: The script `bin/testing/runtest.py` has been removed. Use `bin/testing/dumux_runtest.py` (`${DUMUX_RUNTEST}` in CMake) instead.
 - __Testing__: `--script` of `dumux_runtest.py` accepts only `exact`, `fuzzy` and `fuzzyData`. The path of a custom comparison script, whose call failed with a `TypeError`, and the path of the removed `fuzzycomparevtu.py` are no longer accepted. A test that needs another comparison can run it as its `COMMAND`.
 - __Properties__: The property `TimeManager` of the old sequential models has been removed. Modules that still use these models declare such a property themselves.
@@ -246,7 +246,7 @@ The function uses a new spatial parameter interface implemented in the new `Brin
 - __Components__: Added the new class `ShomateMethod` for calculating the heat capacity and enthalpy of components at specified temperatures. An example implementation can be found for methane (CH4).
 - __SimpleH2O__: Fixed an issue where the function vaporizationEnthalpy returned the result in the wrong unit, added new nonisothermal test.
 - __Facet-Coupling__:
-    * Fixed the handling of duplicate degrees of freedom in the box facet-coupling model in the corner case that an internal fracture turns into a boundary fracture (see [merge request 3748](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/merge_requests/3748) for images).
+    * Fixed the handling of duplicate degrees of freedom in the box facet-coupling model in the corner case that an internal fracture turns into a boundary fracture (see [merge request 3748](https://bwgit.de/hub/dumux/dumux/-/merge_requests/3748) for images).
     * The facet-coupling framework has been modified such that lower-dimensional domains coinciding with the bulk domain boundary are supported.
 - __ISTL solver factory__: Fixed an issue with exceptions where an exception thrown during solver construction would lead to a deadlock in parallel simulation. The solver factory now communicated the failure which makes the exception recoverable, e.g. in the Newton solver.
 - __Periodic Boundaries__: Fixed an issue for vector-valued unknowns. Other schemes that provide a periodic map at boundaries now also support periodicity.
@@ -490,7 +490,7 @@ and we can't give any guarantee that the name of keys and values in the extracte
 
 Differences Between DuMu<sup>x</sup> 3.5 and DuMu<sup>x</sup> 3.4
 =============================================
-- __Requirements__: DuMux requires Dune >=2.8 and CMake >= 3.13. It was successfully tested with OPM 2021.10 (which in turn requires Dune <= 2.8), see also [patches](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/tree/master/patches).
+- __Requirements__: DuMux requires Dune >=2.8 and CMake >= 3.13. It was successfully tested with OPM 2021.10 (which in turn requires Dune <= 2.8), see also [patches](https://bwgit.de/hub/dumux/dumux/-/tree/master/patches).
 
 ### General changes / structure
 
@@ -499,7 +499,7 @@ Differences Between DuMu<sup>x</sup> 3.5 and DuMu<sup>x</sup> 3.4
   are emitted when using the sequential models since the DuMu<sup>x</sup> 3.0 release. For DuMu<sup>x</sup> 3.5,
   these models are now removed from the code base. To continue using them use `releases/3.4`. IMPES-style algorithms
   are possible in the DuMu<sup>x</sup> 3.0 style of implementing models but their development did
-  not receive much attention. See https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/merge_requests/2629
+  not receive much attention. See https://bwgit.de/hub/dumux/dumux/-/merge_requests/2629
   for the state of current efforts. Further improvements and contributions (MRs) on this front
   are highly welcome (get in contact via the DuMu<sup>x</sup> mailing list).
 
@@ -707,7 +707,7 @@ Differences Between DuMu<sup>x</sup> 3.4 and DuMu<sup>x</sup> 3.3
     - `extractmodulepart.sh` no longer creates an install file, instead, you can now generate install scripts for your module using the new script `bin/util/makeinstallscript.py`.
     - Note: the old shell scripts will be removed after release 3.4.
 
-- __Python bindings__: There is now a small finite volume example included in the Python tests using the wrapped grid geometry and problem, see [test_explicit_transport_cctpfa.py](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/releases/3.4/test/python/test_explicit_transport_cctpfa.py).
+- __Python bindings__: There is now a small finite volume example included in the Python tests using the wrapped grid geometry and problem, see [test_explicit_transport_cctpfa.py](https://bwgit.de/hub/dumux/dumux/-/blob/releases/3.4/test/python/test_explicit_transport_cctpfa.py).
 
 - __Law for water vapor viscosity in gas mixtures changed__: Polynomial laws for determining the viscosity of vater vapor in gas mixtures are introduced and applied by the new function `h2oGasViscosityInMixture`. The polynomial laws give a better approximation of the gas viscosity especially at higher temperatures ( >273.15 K) and a high water vapor content.
 
@@ -717,10 +717,10 @@ of the step size can now be set in the input file via the parameter `Newton.Line
 - __Material / Constant component__: The `Component::Constant` can now be used in non-isothermal simulation. Simple relations
 for internal energy and enthalpy depending on temperature and constant heat capacity have been added.
 
-- __Linear PDE solver__: The `LinearPDESolver` can reuse the matrix and thus avoid unnecessary reassembly. See [test/porousmediumflow/tracer/constvel/main.cc](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/releases/3.4/test/porousmediumflow/tracer/constvel/main.cc#L119) for an example.
+- __Linear PDE solver__: The `LinearPDESolver` can reuse the matrix and thus avoid unnecessary reassembly. See [test/porousmediumflow/tracer/constvel/main.cc](https://bwgit.de/hub/dumux/dumux/-/blob/releases/3.4/test/porousmediumflow/tracer/constvel/main.cc#L119) for an example.
 
 - __Ordering strategies for UMFPack__:
-It is now possible to [choose an ordering strategy](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/releases/3.4/dumux/linear/seqsolverbackend.hh#L851) for UMFPack via the runtime parameter `LinearSolver.UMFPackOrdering` or by calling the `setOrdering()` method of `UMFPackBackend`. This can have a positive effect on the solver's performance, depending on the matrix structure.
+It is now possible to [choose an ordering strategy](https://bwgit.de/hub/dumux/dumux/-/blob/releases/3.4/dumux/linear/seqsolverbackend.hh#L851) for UMFPack via the runtime parameter `LinearSolver.UMFPackOrdering` or by calling the `setOrdering()` method of `UMFPackBackend`. This can have a positive effect on the solver's performance, depending on the matrix structure.
 
 - __Add setRetryTimeStepReductionFactor() function  to NewtonSolver__:
 This function allows to set the factor by which the time step is reduced after a failed iteration. Can be used, e.g., for custom Newton solvers inheriting from this class and using a more sophisticated time step management.
@@ -807,7 +807,7 @@ Differences Between DuMu<sup>x</sup> 3.3 and DuMu<sup>x</sup> 3.2
   and might undergo unannounced API changes until further notice. This concerns the files in the folders `python` and `dumux/python`. To activate
     - add `-DDUNE_ENABLE_PYTHONBINDINGS=TRUE` and `-DCMAKE_POSITION_INDEPENDENT_CODE=TRUE` to your CMAKE_FLAGS and run dunecontrol
     - run `python3 dune-common/bin/setup-dunepy.py`
-    - adapt your PYTHONPATH environment variable as described [here](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/tree/master/python)
+    - adapt your PYTHONPATH environment variable as described [here](https://bwgit.de/hub/dumux/dumux/-/tree/master/python)
 - __Obtain DuMux via pip__: The Dumux source code can now be installed using `pip install dumux`. This works for the Python bindings as well as the C++ source code. Matching Dune modules are also installed. Currently not all dune modules have Python packages available. We recommend trying this new feature in a virtual environment by typing
 ```sh
 python3 -m virtualenv venv
@@ -878,7 +878,7 @@ An additional new option is `Vtk.CoordPrecision` which changes the precision of 
 
 - __Effective Laws and Diffusion Coefficients__: The effective laws interface has been changed within !1684. The interface for these laws has been unified, and all coefficients are to be stored in containers that fit to the model. These quantities should then be added in the volumeVariables, meaning all effective quantities would be accessible from the volumevariables.
 
-- __Examples__: The documentation of the examples has been improved further, focusing on readability and convenience. Further, three additional examples are included the folder `examples`. To get an overview, point your browser to https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/tree/master/examples.
+- __Examples__: The documentation of the examples has been improved further, focusing on readability and convenience. Further, three additional examples are included the folder `examples`. To get an overview, point your browser to https://bwgit.de/hub/dumux/dumux/tree/master/examples.
 
 - __Linear solvers__: There is a new ISTL solver factory backend which allows to choose solvers at runtime (requires dune-istl 2.7) and also enables more parallel solvers (requires dune-istl > 2.7.0).
 
@@ -961,7 +961,7 @@ Differences Between DuMu<sup>x</sup> 3.1 and DuMu<sup>x</sup> 3.0
 
 ### Improvements and Enhancements
 
-- __Examples__: Three extensively documented examples have been added which highlight interesting features and show how to apply DuMu<sup>x</sup> to interesting problems. They can be found in the new folder `examples`. To get an overview, point your browser to https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/tree/master/examples.
+- __Examples__: Three extensively documented examples have been added which highlight interesting features and show how to apply DuMu<sup>x</sup> to interesting problems. They can be found in the new folder `examples`. To get an overview, point your browser to https://bwgit.de/hub/dumux/dumux/tree/master/examples.
 
 - __Porousmediumflow__: Added a new porous medium model for the energy balance of a porous solid (general heat equation).
 
@@ -1058,7 +1058,7 @@ Differences Between DuMu<sup>x</sup> 2.12 and DuMu<sup>x</sup> 3.0
       to at least the last minor version update.
 
 - The tutorial has been replaced by the new module `dumux-course` which is
-  accessible at https://git.iws.uni-stuttgart.de/dumux-repositories/dumux-course.
+  accessible at https://bwgit.de/hub/dumux/dumux-course.
   We recommend new users and also users experienced with DuMu<sup>x</sup> 2.X to clone
   the course and have a look at the exercises in there.
 

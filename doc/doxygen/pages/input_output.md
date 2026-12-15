@@ -24,7 +24,7 @@ complex DGF files, we recommend to write your own scripts, e.g, in C++, Matlab o
 
 The DGF format can also be used to read in spatial parameters defined on the grid. These parameters can
 be defined on nodes as well as on the elements. An example for predefined parameters on a grid
-can be found in [`dumux/test/porousmediumflow/co2`](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/tree/master/test/porousmediumflow/co2).
+can be found in [`dumux/test/porousmediumflow/co2`](https://bwgit.de/hub/dumux/dumux/-/tree/master/test/porousmediumflow/co2).
 
 ### The Gmsh MSH format
 

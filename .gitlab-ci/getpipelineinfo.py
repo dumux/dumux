@@ -55,7 +55,7 @@ parser.add_argument('-t', '--access-token',
                     help='The token to post read requests to the GitLab API')
 parser.add_argument('-u', '--project-api-url',
                     required=False,
-                    default='https://git.iws.uni-stuttgart.de/api/v4/projects/31/',
+                    default='https://bwgit.de/api/v4/projects/3196/',
                     help='The token to post read requests to the GitLab API')
 parser.add_argument('-s', '--pipeline-status',
                     required=False, default='success',

@@ -230,13 +230,13 @@ set(CMAKE_BUILD_TYPE [BUILD_TYPE])
 - **DuMuX documentation:**
   [https://dumux.org/docs/doxygen/master/](https://dumux.org/docs/doxygen/master/)
 - **DuMux style guide:**
-  [https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/doc/styleguide.md](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/blob/master/doc/styleguide.md)
+  [https://bwgit.de/hub/dumux/dumux/-/blob/master/doc/styleguide.md](https://bwgit.de/hub/dumux/dumux/-/blob/master/doc/styleguide.md)
 - **Contribution guidelines:**
-  [https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/blob/master/CONTRIBUTING.md](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/blob/master/CONTRIBUTING.md)
+  [https://bwgit.de/hub/dumux/dumux/blob/master/CONTRIBUTING.md](https://bwgit.de/hub/dumux/dumux/blob/master/CONTRIBUTING.md)
 - **DuMuX Wiki:**
-  [https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/wikis/home](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux/-/wikis/home)
+  [https://bwgit.de/hub/dumux/dumux/-/wikis/home](https://bwgit.de/hub/dumux/dumux/-/wikis/home)
 - **DuMuX course:**
-  [https://git.iws.uni-stuttgart.de/dumux-repositories/dumux-course](https://git.iws.uni-stuttgart.de/dumux-repositories/dumux-course)
+  [https://bwgit.de/hub/dumux/dumux-course](https://bwgit.de/hub/dumux/dumux-course)
 - **Installation instructions:**
   [https://dumux.org/docs/doxygen/master/installation.html](https://dumux.org/docs/doxygen/master/installation.html)
 - **List of all runtime parameters:**

@@ -305,9 +305,9 @@ def guideCloneProtocol(projectName: str):
         "(if 'no', the HTTPS protocol is used)",
         default="no",
     ):
-        baseURL = "git@git.iws.uni-stuttgart.de:dumux-pub/"
+        baseURL = "git@bwgit.de:hub/dumux/pub/"
     else:
-        baseURL = "https://git.iws.uni-stuttgart.de/dumux-pub/"
+        baseURL = "https://bwgit.de/hub/dumux/pub/"
 
     return baseURL
 
