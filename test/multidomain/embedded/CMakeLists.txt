@@ -16,3 +16,7 @@ dumux_add_test(NAME test_integrationpointsource
 dumux_add_test(NAME test_embedded_elementdofs
               SOURCES test_elementdofs.cc
               LABELS unit multidomain multidomain_embedded)
+
+dumux_add_test(NAME test_rootsoilreconstruction
+              SOURCES test_rootsoilreconstruction.cc
+              LABELS unit multidomain multidomain_embedded)
