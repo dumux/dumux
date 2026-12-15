@@ -12,7 +12,8 @@
  *
  * The faces of distorted hexahedra are not planar. A face quadrature rule reproduces a constant flux only if the
  * weighted normals of each closed control volume (and each element for the intersection rules) sum to zero, which
- * requires the normal at each quadrature point.
+ * requires the normal at each quadrature point. A constant source is balanced by the fluxes of a linear field only if
+ * the volume of each control volume is the volume enclosed by its faces.
  */
 #include <config.h>
 
@@ -110,6 +111,49 @@ double maxControlVolumeDefect(const GridGeometry& gridGeometry)
     return defect;
 }
 
+/*!
+ * \brief The largest difference between the volume of an interior control volume and the volume enclosed by its faces
+ *
+ * By the divergence theorem, the enclosed volume is a third of the integral of the position times the normal over the
+ * faces. The Dune rule of order two integrates it exactly on bilinear faces.
+ */
+template<class GridGeometry>
+double maxControlVolumeVolumeDefect(const GridGeometry& gridGeometry)
+{
+    std::vector<double> volumes(gridGeometry.numDofs(), 0.0);
+    std::vector<double> enclosedVolumes(gridGeometry.numDofs(), 0.0);
+    std::vector<bool> interior(gridGeometry.numDofs(), true);
+    auto fvGeometry = localView(gridGeometry);
+    for (const auto& element : elements(gridGeometry.gridView()))
+    {
+        fvGeometry.bind(element);
+        for (const auto& scv : scvs(fvGeometry))
+        {
+            if (!isInterior(scv.dofPosition()))
+                interior[scv.dofIndex()] = false;
+            volumes[scv.dofIndex()] += scv.volume();
+        }
+
+        for (const auto& scvf : scvfs(fvGeometry))
+        {
+            if (scvf.boundary())
+                continue;
+
+            double enclosedVolume = 0.0;
+            for (const auto& qpData : CVFE::quadratureRule(fvGeometry, scvf, QuadratureRules::DuneQuadrature<2>{}))
+                enclosedVolume += qpData.weight()*(qpData.ipData().global()*qpData.ipData().unitOuterNormal())/3.0;
+            enclosedVolumes[fvGeometry.scv(scvf.insideScvIdx()).dofIndex()] += enclosedVolume;
+            enclosedVolumes[fvGeometry.scv(scvf.outsideScvIdx()).dofIndex()] -= enclosedVolume;
+        }
+    }
+
+    double defect = 0.0;
+    for (std::size_t dofIdx = 0; dofIdx < volumes.size(); ++dofIdx)
+        if (interior[dofIdx])
+            defect = std::max(defect, std::abs(volumes[dofIdx] - enclosedVolumes[dofIdx]));
+    return defect;
+}
+
 //! The largest sum of the weighted normals of an intersection rule over the faces of an element
 template<class GridGeometry, class Rule>
 double maxElementDefect(const GridGeometry& gridGeometry, Rule rule)
@@ -131,7 +175,7 @@ double maxElementDefect(const GridGeometry& gridGeometry, Rule rule)
 int check(const std::string& name, double defect)
 {
     const bool passed = defect < tolerance;
-    std::cout << name << ": largest sum of the weighted normals " << defect << (passed ? " (passed)" : " (FAILED)") << std::endl;
+    std::cout << name << ": largest defect " << defect << (passed ? " (passed)" : " (FAILED)") << std::endl;
     return passed ? 0 : 1;
 }
 
@@ -157,6 +201,10 @@ int main(int argc, char** argv)
     failures += check("hybrid pq1bubble control volumes", maxControlVolumeDefect(*pq1Bubble));
     failures += check("pq2 control volumes", maxControlVolumeDefect(*pq2));
     failures += check("pq3 control volumes", maxControlVolumeDefect(*pq3));
+    failures += check("box control volume volumes", maxControlVolumeVolumeDefect(*box));
+    failures += check("hybrid pq1bubble control volume volumes", maxControlVolumeVolumeDefect(*pq1Bubble));
+    failures += check("pq2 control volume volumes", maxControlVolumeVolumeDefect(*pq2));
+    failures += check("pq3 control volume volumes", maxControlVolumeVolumeDefect(*pq3));
     failures += check("elements, intersection Dune rule", maxElementDefect(*pq2, QuadratureRules::DuneQuadrature<4>{}));
     failures += check("elements, intersection midpoint rule", maxElementDefect(*pq2, QuadratureRules::MidpointQuadrature{}));
 

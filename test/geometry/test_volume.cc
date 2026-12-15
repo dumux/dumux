@@ -4,6 +4,7 @@
 //
 #include <config.h>
 
+#include <cmath>
 #include <vector>
 
 #include <dune/common/fvector.hh>
@@ -91,7 +92,7 @@ makeGeometry(Dune::GeometryType type, const std::vector<Dune::FieldVector<double
 
 
 template<int dim, int dimworld>
-int testVolumeImpl(Dune::GeometryType type, bool distorted)
+int testVolumeImpl(Dune::GeometryType type, bool distorted, bool nonAffine = false)
 {
     int result = 0;
 
@@ -102,6 +103,10 @@ int testVolumeImpl(Dune::GeometryType type, bool distorted)
         for (int i = 1; i < corners.size(); ++i)
             for (int j = 0; j < dim; ++j)
                 corners[i][j] += 0.5*(j+1)*(corners[i][j]-corners[0][j]);
+    if (nonAffine) // move the corners independently, such that the faces of a hexahedron are not planar
+        for (int i = 1; i < corners.size(); ++i)
+            for (int j = 0; j < dim; ++j)
+                corners[i][j] += 0.15*std::sin(1.0 + 3.0*i + 7.0*j);
 
     const auto geo = makeGeometry<dim, dimworld>(type, corners);
     const auto vol0 = Dumux::volume(geo);
@@ -144,7 +149,8 @@ int testVolumeImpl(Dune::GeometryType type, bool distorted)
         }
     }
 
-    if (dim > 1 && type != Dune::GeometryTypes::pyramid && type != Dune::GeometryTypes::prism)
+    // the pyramids of the diamond scheme on a hexahedron with non-planar faces have a non-planar base
+    if (dim > 1 && type != Dune::GeometryTypes::pyramid && type != Dune::GeometryTypes::prism && !nonAffine)
     {
         std::cout << "\n  Testing diamond scvs on this geometry " << std::endl;
 
@@ -181,6 +187,10 @@ int testVolumeDistorted(Dune::GeometryType type)
 { return testVolumeImpl<dim, dimworld>(type, true); }
 
 template<int dim, int dimworld>
+int testVolumeNonAffine(Dune::GeometryType type)
+{ return testVolumeImpl<dim, dimworld>(type, true, true); }
+
+template<int dim, int dimworld>
 int testVolume(Dune::GeometryType type)
 { return testVolumeImpl<dim, dimworld>(type, false); }
 
@@ -212,6 +222,11 @@ int main(int argc, char* argv[])
     result += testVolumeDistorted<3, 3>(Dune::GeometryTypes::cube(3));
     result += testVolumeDistorted<3, 3>(Dune::GeometryTypes::pyramid);
     result += testVolumeDistorted<3, 3>(Dune::GeometryTypes::prism);
+
+    std::cout << "\nTests on non-affine element " << std::endl;
+    result += testVolumeNonAffine<2, 2>(Dune::GeometryTypes::cube(2));
+    result += testVolumeNonAffine<2, 3>(Dune::GeometryTypes::cube(2));
+    result += testVolumeNonAffine<3, 3>(Dune::GeometryTypes::cube(3));
 
     if (result > 0)
     {
