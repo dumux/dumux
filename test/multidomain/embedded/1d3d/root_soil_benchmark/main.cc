@@ -38,8 +38,8 @@
 #include <dumux/multidomain/fvassembler.hh>
 #include <dumux/multidomain/newtonsolver.hh>
 
-#include "couplingreconstruction.hh"
 #include "properties.hh"
+#include "reconstruction.hh"
 #include "plot.hh"
 
 int main(int argc, char** argv)
@@ -142,8 +142,7 @@ int main(int argc, char** argv)
     auto oldSol = sol;
 
     // coupling reconstruction scheme
-    using Reconstruction = RootSoil::CouplingReconstruction<typename BulkProblem::SpatialParams::PcKrSwCurve>;
-    auto couplingReconstruction = std::make_shared<Reconstruction>();
+    auto couplingReconstruction = makeRootSoilReconstruction<GetPropType<BulkTypeTag, Properties::Scalar>>();
     couplingManager->init(bulkProblem, lowDimProblem, couplingReconstruction, sol);
     bulkProblem->computePointSourceMap();
     lowDimProblem->computePointSourceMap();
