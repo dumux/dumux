@@ -12,6 +12,7 @@
 #ifndef DUMUX_GEOMETRY_VOLUME_HH
 #define DUMUX_GEOMETRY_VOLUME_HH
 
+#include <array>
 #include <cmath>
 #include <limits>
 #include <type_traits>
@@ -35,7 +36,8 @@ namespace Dumux {
  * \tparam dim the dimension of the geometry
  * \tparam CornerF the function type (is deduced)
  * \return volume of the geometry or NaN signalling not implemented
- * \note This is only correct for convex polytopes (flat sides)
+ * \note This is only correct for convex polytopes (flat sides), except for hexahedra, whose volume is also exact
+ *       for non-planar (bilinear) faces, i.e. the volume of the multilinear geometry
  */
 template<int dim, class CornerF>
 auto convexPolytopeVolume(Dune::GeometryType type, const CornerF& c)
@@ -99,14 +101,41 @@ auto convexPolytopeVolume(Dune::GeometryType type, const CornerF& c)
         }
         else if (type == Dune::GeometryTypes::hexahedron)
         {
-            // after Grandy 1997, Efficient computation of volume of hexahedron
-            const auto v = c(7)-c(0);
+            // The faces of a hexahedron are bilinear surfaces, which are not planar in general. The enclosed volume is
+            // the integral of the Jacobian determinant of the trilinear map, a polynomial of degree two in each
+            // direction, which the Gauss rule with two points per direction integrates exactly.
+            using GlobalPosition = std::decay_t<decltype(c(0))>;
+            std::array<GlobalPosition, 8> corners;
+            for (int i = 0; i < 8; ++i)
+                corners[i] = c(i);
+
+            using std::sqrt;
+            const ctype offset = 0.5/sqrt(3.0);
+            ctype volume = 0.0;
+            for (int qpIdx = 0; qpIdx < 8; ++qpIdx)
+            {
+                std::array<ctype, 3> local;
+                for (int dirIdx = 0; dirIdx < 3; ++dirIdx)
+                    local[dirIdx] = ((qpIdx >> dirIdx) & 1) ? 0.5 + offset : 0.5 - offset;
+
+                std::array<GlobalPosition, 3> tangents;
+                for (int dirIdx = 0; dirIdx < 3; ++dirIdx)
+                {
+                    tangents[dirIdx] = 0.0;
+                    for (int i = 0; i < 8; ++i)
+                    {
+                        ctype weight = ((i >> dirIdx) & 1) ? 1.0 : -1.0;
+                        for (int otherIdx = 0; otherIdx < 3; ++otherIdx)
+                            if (otherIdx != dirIdx)
+                                weight *= ((i >> otherIdx) & 1) ? local[otherIdx] : 1.0 - local[otherIdx];
+                        tangents[dirIdx].axpy(weight, corners[i]);
+                    }
+                }
+                volume += Dumux::tripleProduct(tangents[0], tangents[1], tangents[2]);
+            }
+
             using std::abs;
-            return 1.0/6.0 * (
-                abs(Dumux::tripleProduct(v, c(1)-c(0), c(3)-c(5)))
-                + abs(Dumux::tripleProduct(v, c(4)-c(0), c(5)-c(6)))
-                + abs(Dumux::tripleProduct(v, c(2)-c(0), c(6)-c(3)))
-            );
+            return abs(volume)/8.0;
         }
         else if (type == Dune::GeometryTypes::pyramid)
         {
