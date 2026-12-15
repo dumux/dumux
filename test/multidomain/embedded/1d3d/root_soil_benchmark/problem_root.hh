@@ -20,8 +20,6 @@
 #include <dumux/discretization/evalsolution.hh>
 #include <dumux/discretization/elementsolution.hh>
 
-#include "couplingreconstruction.hh"
-
 namespace Dumux {
 
 /*!
@@ -79,14 +77,13 @@ public:
     const std::string& name() const
     { return name_; }
 
-    BoundaryTypes boundaryTypesAtPos(const GlobalPosition &globalPos) const
+    BoundaryTypes boundaryTypes(const Element& element, const SubControlVolumeFace& scvf) const
     {
         BoundaryTypes values;
         values.setAllNeumann();
 
-        if (bcType_ == BCType::constCollarPressure)
-            if (globalPos[2] + eps_ > this->gridGeometry().bBoxMax()[2])
-                values.setAllDirichlet();
+        if (bcType_ == BCType::constCollarPressure && isCollar_(element, scvf))
+            values.setAllDirichlet();
 
         return values;
     }
@@ -104,9 +101,9 @@ public:
         NumEqVector values(0.0);
 
         // set transpiration rate at the root collar
-        const auto globalPos = scvf.center();
-        if (globalPos[2] + eps_ > this->gridGeometry().bBoxMax()[2])
+        if (isCollar_(element, scvf))
         {
+            const auto globalPos = scvf.center();
             // if the plant has water stress reduce the transpiration rate (imposing Dirichlet boundary condition weakly)
             const auto& volVars = elemVolVars[scvf.insideScvIdx()];
             const auto dist = fvGeometry.scv(scvf.insideScvIdx()).volume();
@@ -158,8 +155,8 @@ public:
         const Scalar delta = this->couplingManager().averageDistance(id);
 
         // sink defined as radial flow Jr * density [m^2 s-1]* [kg m-3]
-        const auto sourceValue = -1.0*this->couplingManager().reconstruction().computeSource(
-            p0, pRoot, kernelRadius, radius, Kr, density, viscosity, id, delta
+        const auto sourceValue = -1.0*this->couplingManager().reconstruction().source(
+            id, p0, pRoot, radius, kernelRadius, delta, Kr, density, viscosity
         );
         source = sourceValue*source.quadratureWeight()*source.integrationElement();
     }
@@ -248,13 +245,19 @@ public:
     { return bcType_; }
 
 private:
+    // the collar is the boundary of the shoot segment, which has the order -1 in the grid file
+    bool isCollar_(const Element& element, const SubControlVolumeFace& scvf) const
+    {
+        const auto eIdx = this->gridGeometry().elementMapper().index(element);
+        return scvf.boundary() && this->spatialParams().getOrders()[eIdx] < 0.0;
+    }
+
     Scalar initialRootPressure_, criticalCollarPressure_, dailyTranspirationRate_;
     Scalar time_;
 
     BCType bcType_;
     Scalar bcSmoothingParam_;
 
-    static constexpr Scalar eps_ = 1.5e-7;
     std::string name_;
 
     std::shared_ptr<CouplingManager> couplingManager_;

@@ -36,8 +36,8 @@
 #include <dumux/multidomain/embedded/lowdimpartition.hh>
 #include <dumux/multidomain/traits.hh>
 
-#include "couplingreconstruction.hh"
 #include "properties.hh"
+#include "reconstruction.hh"
 
 namespace Dumux {
 
@@ -125,8 +125,7 @@ std::vector<Sources> computeSources(const BulkGridView& bulkGridView, const LowD
     };
     setSolution(0);
 
-    using Reconstruction = typename CouplingManager::Reconstruction;
-    auto reconstruction = std::make_shared<Reconstruction>();
+    auto reconstruction = makeRootSoilReconstruction<typename Traits::Scalar>();
     reconstruction->enableCache();
     couplingManager->init(bulkProblem, lowDimProblem, reconstruction, sol);
     bulkProblem->computePointSourceMap();

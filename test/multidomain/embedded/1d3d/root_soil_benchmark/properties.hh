@@ -27,14 +27,13 @@
 #include <dumux/material/fluidsystems/1pliquid.hh>
 
 #include <dumux/multidomain/traits.hh>
+#include <dumux/multidomain/embedded/couplingmanager1d3d_rootsoil.hh>
 
 #include "problem_soil.hh"
 #include "problem_root.hh"
 #include "spatialparams_soil.hh"
 #include "spatialparams_root.hh"
 
-#include "couplingmanager.hh"
-#include "couplingreconstruction.hh"
 
 #ifndef BULKTYPETAG
 #define BULKTYPETAG BulkCC
@@ -43,7 +42,7 @@
 #define LOWDIMTYPETAG LowDimCC
 #endif
 #ifndef COUPLINGMANAGER
-#define COUPLINGMANAGER CouplingManagerRootSoilKernel<Traits,CouplingReconstruction>
+#define COUPLINGMANAGER Embedded1d3dRootSoilCouplingManager<Traits>
 #endif
 
 namespace Dumux::Properties {
@@ -127,15 +126,14 @@ template<class TypeTag> struct SolutionDependentHeatConduction<TypeTag, TTag::Lo
 /////////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////////
 
-template<class Traits, class CouplingReconstruction>
+template<class Traits>
 using TheCouplingManager = COUPLINGMANAGER;
 
 template<class TypeTag>
 struct CouplingManager<TypeTag, TTag::BULKTYPETAG>
 {
     using Traits = MultiDomainTraits<TTag::BULKTYPETAG, TTag::LOWDIMTYPETAG>;
-    using CouplingReconstruction = Dumux::RootSoil::CouplingReconstruction<typename GetPropType<TypeTag, Properties::SpatialParams>::PcKrSwCurve>;
-    using type = TheCouplingManager<Traits, CouplingReconstruction>;
+    using type = TheCouplingManager<Traits>;
 };
 template<class TypeTag>
 struct PointSource<TypeTag, TTag::BULKTYPETAG>
@@ -148,8 +146,7 @@ template<class TypeTag>
 struct CouplingManager<TypeTag, TTag::LOWDIMTYPETAG>
 {
     using Traits = MultiDomainTraits<TTag::BULKTYPETAG, TTag::LOWDIMTYPETAG>;
-    using CouplingReconstruction = Dumux::RootSoil::CouplingReconstruction<typename GetPropType<Properties::TTag::BULKTYPETAG, Properties::SpatialParams>::PcKrSwCurve>;
-    using type = TheCouplingManager<Traits, CouplingReconstruction>;
+    using type = TheCouplingManager<Traits>;
 };
 template<class TypeTag>
 struct PointSource<TypeTag, TTag::LOWDIMTYPETAG>

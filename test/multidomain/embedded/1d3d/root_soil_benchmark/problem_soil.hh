@@ -108,8 +108,8 @@ public:
             const Scalar delta = this->couplingManager().averageDistance(id);
 
             // sink defined as radial flow Jr * density [m^2 s-1]* [kg m-3]
-            const auto sourceValue = this->couplingManager().reconstruction().computeSource(
-                p0, pRoot, kernelRadius, radius, Kr, density, viscosity, id, delta
+            const auto sourceValue = this->couplingManager().reconstruction().source(
+                id, p0, pRoot, radius, kernelRadius, delta, Kr, density, viscosity
             );
             values[Indices::conti0EqIdx] += sourceValue*weight;
         }
