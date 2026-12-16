@@ -60,6 +60,44 @@ parser.add_argument(
     default="https://bwgit.de/hub/dumux",
     help="Base URL for DuMux repositories",
 )
+
+parser.add_argument(
+    "-d",
+    "--target-directory",
+    dest="target_directory",
+    required=False,
+    default="./dumux",
+    help="Directory this script creates, where the dune-modules are being installed.",
+)
+
+parser.add_argument(
+    "-D",
+    "--download-only",
+    dest="flag_downloadonly",
+    action="store_true",
+    default=False,
+    help="Only download the modules. Do not compile.",
+)
+
+parser.add_argument(
+    "-g",
+    "--git-clone-arguments",
+    dest="git-clone-arguments",
+    required=False,
+    default="",
+    help="Use this to pass in arguments to git clone. "
+    "For example -g='--depth 1' for shallow checkouts.",
+)
+
+parser.add_argument(
+    "-P",
+    "--bypass-check-for-prerequisites",
+    dest="flag_bypass_prerequisites_check",
+    action="store_true",
+    default=False,
+    help="Do not check for prerequisites.",
+)
+
 args = vars(parser.parse_args())
 
 duneBranch = (
@@ -122,11 +160,16 @@ def runCommand(command, workdir="."):
                 sys.exit(1)
 
 
-def gitClone(url, branch=None):
+def gitClone(url, branch=None, cloneArgs=""):
     """Clone git repo"""
     clone = ["git", "clone"]
+
     if branch:
         clone += ["-b", branch]
+
+    if cloneArgs:
+        clone += cloneArgs.split()
+
     runCommand(command=[*clone, url])
 
 
@@ -145,26 +188,31 @@ with open("installdumux.log", "w") as _:
 # (1) Check some prerequisites
 #################################################################
 #################################################################
-programs = ["git", "gcc", "g++", "cmake", "pkg-config"]
-showMessage(f"(1/{NUM_STEPS}) Checking all prerequisites: {' '.join(programs)}...")
+if not args["flag_bypass_prerequisites_check"]:
 
-# check some prerequisites
-for program in programs:
-    if which(program) is None:
-        logger.error("An error occurred while checking for prerequisites.")
-        logger.error(f"The required program '{program}' has not been found.")
-        sys.exit(1)
+    programs = ["git", "gcc", "g++", "cmake", "pkg-config"]
+    showMessage(f"(1/{NUM_STEPS}) Checking all prerequisites: {' '.join(programs)}...")
 
-if which("paraview") is None:
-    logger.warning(
-        "ParaView could not be found. (You might have it but we can't find it (e.g. on macOS).)"
-    )
-    logger.warning("We recommend installing ParaView to view simulation results.")
+    # check some prerequisites
+    for program in programs:
+        if which(program) is None:
+            logger.error("An error occurred while checking for prerequisites.")
+            logger.error(f"The required program '{program}' has not been found.")
+            sys.exit(1)
 
-checkCppVersion()
+    if which("paraview") is None:
+        logger.warning(
+            "ParaView could not be found. (You might have it but we can't find it (e.g. on macOS).)"
+        )
+        logger.warning("We recommend installing ParaView to view simulation results.")
 
+    checkCppVersion()
 
-showMessage(f"(1/{NUM_STEPS}) Step completed. All prerequisites found.")
+    showMessage(f"(1/{NUM_STEPS}) Step completed. All prerequisites found.")
+
+else:
+    showMessage(f"(1/{NUM_STEPS}) Bypassing checking of prerequisites.")
+    showMessage(f"(1/{NUM_STEPS}) Continuing with git clone")
 
 #################################################################
 #################################################################
@@ -172,8 +220,8 @@ showMessage(f"(1/{NUM_STEPS}) Step completed. All prerequisites found.")
 #################################################################
 #################################################################
 # make a new folder containing everything
-os.makedirs("./dumux", exist_ok=True)
-os.chdir("dumux")
+os.makedirs(args["target_directory"], exist_ok=True)
+os.chdir(args["target_directory"])
 
 showMessage(
     f"(2/{NUM_STEPS}) Cloning repositories. This may take a while. "
@@ -183,14 +231,22 @@ showMessage(
 # the core modules
 for module in ["common", "geometry", "grid", "localfunctions", "istl"]:
     if not os.path.exists(f"dune-{module}"):
-        gitClone(f"https://gitlab.dune-project.org/core/dune-{module}.git", duneBranch)
+        gitClone(
+            f"https://gitlab.dune-project.org/core/dune-{module}.git",
+            duneBranch,
+            args["git-clone-arguments"],
+        )
     else:
         logger.info(f"Skip cloning dune-{module} because the folder already exists.")
         gitSetBranch(f"dune-{module}", duneBranch)
 
 # dumux
 if not os.path.exists("dumux"):
-    gitClone(f"{args['dumux_git_group_url'].rstrip('/')}/dumux.git", dumuxBranch)
+    gitClone(
+        f"{args['dumux_git_group_url'].rstrip('/')}/dumux.git",
+        dumuxBranch,
+        args["git-clone-arguments"],
+    )
 else:
     logger.info("Skip cloning dumux because the folder already exists.")
     gitSetBranch("dumux", dumuxBranch)
@@ -211,11 +267,19 @@ if args["download"]:
     )
     sys.exit(0)
 
+
 #################################################################
 #################################################################
 # (3) Configure and build
 #################################################################
 #################################################################
+if args["flag_downloadonly"]:
+    showMessage(
+        "(3/3) Skipping configure and build according to the given download-only option. "
+        "Finishing now. "
+    )
+    sys.exit()
+
 showMessage(
     f"(3/{NUM_STEPS}) Configure and build dune modules and dumux using dunecontrol. "
     "This may take several minutes..."
