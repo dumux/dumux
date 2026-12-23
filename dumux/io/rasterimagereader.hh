@@ -328,7 +328,7 @@ private:
             std::getline(infile, inputLine);
             if (!isComment_(inputLine))
             {
-                inputLine.erase(std::remove_if(inputLine.begin(), inputLine.end(), [](unsigned char c){ return std::isspace(c); }), inputLine.end());
+                std::erase_if(inputLine, [](unsigned char c){ return std::isspace(c); });
                 if (!inputLine.empty())
                 {
                     for (const auto& value : inputLine)

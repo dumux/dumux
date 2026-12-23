@@ -374,7 +374,7 @@ private:
             for (std::string line; std::getline(gridFile, line); )
             {
                 // handle Windows file endings (if any)
-                line.erase( std::remove(line.begin(), line.end(), '\r'), line.end() );
+                std::erase(line, '\r');
 
                 // extract parameter names
                 if (line.find(entity + " parameters:", 0) != std::string::npos)
