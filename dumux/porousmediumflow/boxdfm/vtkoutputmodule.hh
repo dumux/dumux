@@ -529,7 +529,7 @@ private:
                         const auto outsideEIdx = gridGeometry.elementMapper().index(is.outside());
                         const auto idxInOutside = is.indexInOutside();
                         const auto pair = std::make_pair(outsideEIdx, idxInOutside);
-                        if (handledFacets.count( pair ) != 0)
+                        if (handledFacets.contains(pair))
                         {
                             insertFacet = false;
 

@@ -223,7 +223,7 @@ public:
     {
         // make sure the string is present in the map, throw a Dumux exception otherwise (and not a std one)
         // the [] operator can't be used here due to const correctness
-        if (static_cast<bool>(parameterIndex_.count(paramName)))
+        if (parameterIndex_.contains(paramName))
             return parameterIndex_.at(paramName);
         else
         {

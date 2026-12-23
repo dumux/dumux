@@ -130,14 +130,14 @@ struct VtkGridDataHandle
         std::size_t offset = 0;
         for (int keyIdx = 0; keyIdx < numKeys[0]; ++keyIdx)
         {
-            if (std::string key{ keys, offset, keyLengthAndComponents[keyIdx] }; cellData_.count(key) == 0)
+            if (std::string key{ keys, offset, keyLengthAndComponents[keyIdx] }; !cellData_.contains(key))
                 cellData_[key] = Data{};
 
             offset += keyLengthAndComponents[keyIdx];
         }
         for (int keyIdx = numKeys[0]; keyIdx < numKeys[0] + numKeys[1]; ++keyIdx)
         {
-            if (std::string key{ keys, offset, keyLengthAndComponents[keyIdx] }; pointData_.count(key) == 0)
+            if (std::string key{ keys, offset, keyLengthAndComponents[keyIdx] }; !pointData_.contains(key))
                 pointData_[key] = Data{};
 
             offset += keyLengthAndComponents[keyIdx];

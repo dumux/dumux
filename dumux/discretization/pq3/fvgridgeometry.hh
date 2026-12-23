@@ -261,7 +261,7 @@ public:
     { return boundaryDofIndices_[dofIdx]; }
 
     bool dofOnPeriodicBoundary(GridIndexType dofIdx) const
-    { return periodicDofMap_.count(dofIdx); }
+    { return periodicDofMap_.contains(dofIdx); }
 
     [[deprecated("Will be removed after release 3.11. Use periodicallyMappedDofs, returning a range of dofs")]]
     GridIndexType periodicallyMappedDof(GridIndexType dofIdx) const

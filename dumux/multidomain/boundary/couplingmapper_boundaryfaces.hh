@@ -187,7 +187,7 @@ public:
     template<std::size_t i>
     bool isCoupledElement(Dune::index_constant<i>, std::size_t eIdx) const
     {
-        return static_cast<bool>(stencils_[i].count(eIdx));
+        return stencils_[i].contains(eIdx);
     }
 
     /*!
@@ -210,7 +210,7 @@ public:
                    std::size_t eIdxI,
                    std::size_t iIdxI) const
     {
-        return static_cast<bool>(std::get<i>(intersectionInfo_).count(std::make_pair(eIdxI, iIdxI)));
+        return std::get<i>(intersectionInfo_).contains(std::make_pair(eIdxI, iIdxI));
     }
 
     /*!

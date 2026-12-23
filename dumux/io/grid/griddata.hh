@@ -267,7 +267,7 @@ public:
         if (dataSourceType_ != DataSourceType::vtk)
             DUNE_THROW(Dune::InvalidStateException, "This access function is only available for data from VTK files.");
 
-        if (cellData_.count(fieldName) == 0)
+        if (!cellData_.contains(fieldName))
             DUNE_THROW(Dune::IOError, "No field with the name " << fieldName << " found in cell data.");
 
         // parameters are only given for level 0 elements
@@ -322,7 +322,7 @@ public:
         if (vertex.level() != 0)
             DUNE_THROW(Dune::IOError, "You can only obtain parameters for level 0 vertices!");
 
-        if (pointData_.count(fieldName) == 0)
+        if (!pointData_.contains(fieldName))
             DUNE_THROW(Dune::IOError, "No field with the name " << fieldName << " found in point data");
 
         // different index depending on whether we have communicated user data (parallel setting) or not (sequential setting)

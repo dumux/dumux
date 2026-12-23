@@ -223,7 +223,7 @@ public:
      */
     bool isCoupledFreeFlowElement(std::size_t eIdx) const
     {
-        return static_cast<bool>(freeFlowElementToPNMElementMap_.count(eIdx));
+        return freeFlowElementToPNMElementMap_.contains(eIdx);
     }
 
     /*!
@@ -239,7 +239,7 @@ public:
      */
     bool isCoupledPoreNetworkElement(std::size_t eIdx) const
     {
-        return static_cast<bool>(pnmElementToFreeFlowElementsMap_.count(eIdx));
+        return pnmElementToFreeFlowElementsMap_.contains(eIdx);
     }
 
     /*!
@@ -252,17 +252,17 @@ public:
 
     bool isCoupledFreeFlowMomentumScvf(std::size_t scvfIdx) const
     {
-        return isCoupledFrontalFreeFlowMomentumScvf_.count(scvfIdx);
+        return isCoupledFrontalFreeFlowMomentumScvf_.contains(scvfIdx);
     }
 
     bool isCoupledFreeFlowMomentumLateralScvf(std::size_t scvfIdx) const
     {
-        return isCoupledLateralFreeFlowMomentumScvf_.count(scvfIdx);
+        return isCoupledLateralFreeFlowMomentumScvf_.contains(scvfIdx);
     }
 
     bool isCoupledFreeFlowMassScvf(std::size_t scvfIdx) const
     {
-        return isCoupledFreeFlowMassScvf_.count(scvfIdx);
+        return isCoupledFreeFlowMassScvf_.contains(scvfIdx);
     }
 
     const auto& pnmElementToFreeFlowElementsMap() const

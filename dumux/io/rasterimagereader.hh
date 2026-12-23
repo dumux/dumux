@@ -64,7 +64,7 @@ public:
 
         const std::string& magicNumber = std::string(firstLineTokes[0]);
 
-        if (!format.count(magicNumber))
+        if (!format.contains(magicNumber))
             DUNE_THROW(Dune::IOError, magicNumber << " is not a valid magic number for the Netpbm format");
 
         return format.at(magicNumber);

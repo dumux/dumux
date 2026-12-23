@@ -756,7 +756,7 @@ class ParallelMatrixHelper
             std::size_t n = 0;
             for (auto colIt = A_[rowIdx].begin(); colIt != A_[rowIdx].end(); ++colIt)
             {
-                if (indexToID_.count(colIt.index()))
+                if (indexToID_.contains(colIt.index()))
                     ++n;
             }
 
@@ -855,7 +855,7 @@ class ParallelMatrixHelper
             std::size_t n = 0;
             for (auto colIt = A_[rowIdx].begin(); colIt != A_[rowIdx].end(); ++colIt)
             {
-                if (indexToID_.count(colIt.index()))
+                if (indexToID_.contains(colIt.index()))
                     ++n;
             }
 
@@ -975,7 +975,7 @@ public:
             {
                 const auto colEndIt = A[rowIt.index()].end();
                 for (auto colIt = rowIt->begin(); colIt != colEndIt; ++colIt)
-                    if (!sparsityPattern[rowIt.index()].count(colIt.index()))
+                    if (!sparsityPattern[rowIt.index()].contains(colIt.index()))
                         sparsityPattern[rowIt.index()].insert(colIt.index());
 
                 numNonZeroEntries += sparsityPattern[rowIt.index()].size();
@@ -1116,7 +1116,7 @@ class MultiCodimParallelMatrixHelper
             std::size_t n = 0;
             for (auto rowIdx : asMultiMapper(dofMapper_).indices(e))
                 for (auto colIt = A_[rowIdx].begin(); colIt != A_[rowIdx].end(); ++colIt)
-                    if (indexToID_.count(colIt.index()))
+                    if (indexToID_.contains(colIt.index()))
                         ++n;
             return n;
         }
@@ -1205,7 +1205,7 @@ class MultiCodimParallelMatrixHelper
             std::size_t n = 0;
             for (auto rowIdx : asMultiMapper(dofMapper_).indices(e))
                 for (auto colIt = A_[rowIdx].begin(); colIt != A_[rowIdx].end(); ++colIt)
-                    if (indexToID_.count(colIt.index()))
+                    if (indexToID_.contains(colIt.index()))
                         ++n;
             return n;
         }
@@ -1307,7 +1307,7 @@ public:
             const auto colEndIt = A[rowIt.index()].end();
             for (auto colIt = rowIt->begin(); colIt != colEndIt; ++colIt)
             {
-                if (!sparsityPattern[rowIt.index()].count(colIt.index()))
+                if (!sparsityPattern[rowIt.index()].contains(colIt.index()))
                     sparsityPattern[rowIt.index()].insert(colIt.index());
             }
 

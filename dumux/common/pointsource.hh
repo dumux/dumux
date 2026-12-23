@@ -314,7 +314,7 @@ public:
                     for (const auto scvIdx : scvIndices)
                     {
                         const auto key = std::make_pair(eIdx, scvIdx);
-                        if (pointSourceMap.count(key))
+                        if (pointSourceMap.contains(key))
                             pointSourceMap.at(key).push_back(source);
                         else
                             pointSourceMap.insert({key, {source}});
@@ -333,7 +333,7 @@ public:
                 {
                     // add the pointsource to the DOF map
                     const auto key = std::make_pair(eIdx, /*scvIdx=*/ 0);
-                    if (pointSourceMap.count(key))
+                    if (pointSourceMap.contains(key))
                         pointSourceMap.at(key).push_back(source);
                     else
                         pointSourceMap.insert({key, {source}});
