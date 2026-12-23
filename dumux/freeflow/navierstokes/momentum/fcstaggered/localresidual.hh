@@ -125,7 +125,8 @@ public:
                 // Pressure term (needed because we incorporate pressure in terms of a surface integral).
                  // grad(p) becomes div(pI) + (p/r)*n_r in cylindrical coordinates. The second term
                  // is new with respect to Cartesian coordinates and handled below as a source term.
-                source += problem.pressure(element, fvGeometry, scvf)/r;
+                 // The pressure is relative to the same reference pressure as in the surface integral.
+                source += (problem.pressure(element, fvGeometry, scvf) - problem.referencePressure(element, fvGeometry, scvf))/r;
             }
         }
 

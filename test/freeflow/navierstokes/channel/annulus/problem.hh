@@ -127,6 +127,12 @@ public:
         return values;
     }
 
+    //! The pressure in the momentum balance is relative to this value
+    Scalar referencePressure(const Element& element,
+                             const FVElementGeometry& fvGeometry,
+                             const SubControlVolumeFace& scvf) const
+    { return referencePressure_; }
+
     //! The pressure is only defined up to a constant, it is fixed in one cell
     static constexpr bool enableInternalDirichletConstraints()
     { return !ParentType::isMomentumProblem(); }

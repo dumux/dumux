@@ -93,6 +93,9 @@ public:
     Scalar analyticalPressure(const GlobalPosition& globalPos) const
     { return solution_.pressure(globalPos); }
 
+    Scalar referencePressure() const
+    { return solution_.referencePressure(); }
+
 private:
     bool onInnerBoundary_(const GlobalPosition& globalPos) const
     { return globalPos[0] < this->gridGeometry().bBoxMin()[0] + eps_; }

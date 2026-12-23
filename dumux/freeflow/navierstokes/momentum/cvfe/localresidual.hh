@@ -193,7 +193,8 @@ public:
             // Pressure term (needed because we incorporate pressure in terms of a surface integral).
             // grad(p) becomes div(pI) + (p/r)*n_r in cylindrical coordinates. The second term
             // is new with respect to Cartesian coordinates and handled below as a source term.
-            source[Extrusion::radialAxis] += problem.pressure(element, elemDisc, data)/r;
+            // The pressure is relative to the same reference pressure as in the surface integral.
+            source[Extrusion::radialAxis] += (problem.pressure(element, elemDisc, data) - problem.referencePressure())/r;
         }
 
         return source;

@@ -9,6 +9,7 @@ Grading1 = 1
 [Problem]
 Name = test_ff_stokes_channel_annulus_momentum
 PressureGradient = 8e4 # [Pa/m]
+OutletPressure = 100 # [Pa]
 SourceStrength = 1e-5 # [m^2/s]
 EnableGravity = false
 EnableInertiaTerms = false

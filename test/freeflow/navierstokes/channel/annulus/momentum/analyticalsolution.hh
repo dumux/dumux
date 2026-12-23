@@ -25,11 +25,11 @@ namespace Dumux {
  * \brief Analytical solution of Stokes flow between two coaxial cylinders with known pressure
  *
  * The meridian plane has the radius \f$ r \f$ as x-coordinate and the axial coordinate \f$ z \f$ as y-coordinate, and
- * does not contain the rotation axis, \f$ R_i \le r \le R_o \f$. The pressure \f$ p = G (L - z) \f$ drives the
+ * does not contain the rotation axis, \f$ R_i \le r \le R_o \f$. The pressure \f$ p = p_L + G (L - z) \f$ drives the
  * annular Poiseuille flow, and the cylinders let the fluid pass in radial direction with source strength \f$ A \f$,
  * \f[ u_z = \frac{G}{4\mu} \left( R_o^2 - r^2 + (R_o^2 - R_i^2) \frac{\ln(r/R_o)}{\ln(R_o/R_i)} \right), \quad u_r = \frac{A}{r}. \f]
  * The radial velocity is divergence-free and its viscous force vanishes, as the meridian-plane part and the hoop
- * stress cancel.
+ * stress cancel. The outlet pressure \f$ p_L \f$ has no influence on the velocity.
  */
 template<class Scalar>
 class AnnulusMomentumSolution
@@ -45,6 +45,7 @@ public:
     , length_(upperRight[1])
     {
         pressureGradient_ = getParam<Scalar>("Problem.PressureGradient");
+        outletPressure_ = getParam<Scalar>("Problem.OutletPressure");
         sourceStrength_ = getParam<Scalar>("Problem.SourceStrength");
         enableUnsymmetrizedVelocityGradient_ = getParam<bool>("FreeFlow.EnableUnsymmetrizedVelocityGradient", false);
         rho_ = getParam<Scalar>("Component.LiquidDensity");
@@ -76,9 +77,13 @@ public:
     }
 
     Scalar pressure(const Position& pos) const
-    { return pressureGradient_*(length_ - pos[1]); }
+    { return outletPressure_ + pressureGradient_*(length_ - pos[1]); }
 
-    //! The momentum flux over a face with given normal
+    //! A constant pressure level of the order of the pressure itself
+    Scalar referencePressure() const
+    { return outletPressure_; }
+
+    //! The momentum flux over a face with given normal, for the pressure relative to the reference pressure
     Velocity momentumFlux(const Position& pos, const Position& normal) const
     {
         Tensor stress = velocityGradient(pos);
@@ -88,7 +93,7 @@ public:
 
         Velocity flux(0.0);
         stress.mv(normal, flux);
-        flux.axpy(pressure(pos), normal);
+        flux.axpy(pressure(pos) - referencePressure(), normal);
         return flux;
     }
 
@@ -100,7 +105,7 @@ public:
 
 private:
     Scalar innerRadius_, outerRadius_, length_;
-    Scalar pressureGradient_, sourceStrength_, rho_, mu_;
+    Scalar pressureGradient_, outletPressure_, sourceStrength_, rho_, mu_;
     bool enableUnsymmetrizedVelocityGradient_;
 };
 
