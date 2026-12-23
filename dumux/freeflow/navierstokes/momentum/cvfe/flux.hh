@@ -247,10 +247,14 @@ class CVFENavierStokesMomentumFluxAtIp
     using Element = typename GridView::template Codim<0>::Entity;
     using GlobalPosition = typename Element::Geometry::GlobalCoordinate;
     using ElementDiscretization = typename GridDiscretization::LocalView;
+    using Extrusion = Extrusion_t<GridDiscretization>;
 
     static constexpr int dimWorld = GridView::dimensionworld;
 
 public:
+    //! If the grid is the meridian plane of an axisymmetric (torsion-free) problem
+    static constexpr bool isAxisymmetric = GridView::dimension == 2 && isRotationalExtrusion<Extrusion>;
+
     using Tensor = Dune::FieldMatrix<Scalar, dimWorld, dimWorld>;
     using PressureTensor = Dune::ScaledIdentityMatrix<Scalar, dimWorld>;
 
@@ -422,6 +426,39 @@ public:
             fluxTerm[i].axpy(momentum[i], velocity);
 
         return fluxTerm;
+    }
+
+    /*!
+     * \brief Returns the additional source term of the radial momentum balance of axisymmetric problems
+     *        at an interpolation point, see \cite Ferziger2020 (Chapter 9.9, Eq. (9.81))
+     *
+     * The divergence of the momentum flux in cylindrical coordinates contains the hoop component of the stress
+     * divided by the radius \f$ r \f$, which yields the source term \f$ (p - p_\mathrm{ref})/r - 2\mu u_r/r^2 \f$
+     * (\f$ \mu u_r/r^2 \f$ for the unsymmetrized velocity gradient).
+     *
+     * \param problem The problem
+     * \param element The element
+     * \param elemDisc The element discretization
+     * \param ipData The interpolation point data
+     * \param velocity The velocity at the interpolation point
+     * \note The interpolation point must not lie on the rotation axis.
+     */
+    template<class Problem, Concept::IpData IpData>
+        requires (isAxisymmetric)
+    static Scalar axisymmetricRadialSourceTerm(const Problem& problem,
+                                               const Element& element,
+                                               const ElementDiscretization& elemDisc,
+                                               const IpData& ipData,
+                                               const GlobalPosition& velocity)
+    {
+        static const bool enableUnsymmetrizedVelocityGradient
+            = getParamFromGroup<bool>(problem.paramGroup(), "FreeFlow.EnableUnsymmetrizedVelocityGradient", false);
+        const Scalar hoopStressFactor = enableUnsymmetrizedVelocityGradient ? 1.0 : 2.0;
+
+        const Scalar r = ipData.global()[Extrusion::radialAxis];
+        const Scalar viscousHoopStress
+            = hoopStressFactor*problem.effectiveViscosity(element, elemDisc, ipData)*velocity[Extrusion::radialAxis]/r;
+        return (problem.pressure(element, elemDisc, ipData) - problem.referencePressure() - viscousHoopStress)/r;
     }
 };
 

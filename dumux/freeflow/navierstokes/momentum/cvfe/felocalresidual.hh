@@ -90,6 +90,8 @@ public:
 
     /*!
      * \brief Add flux and source residual contribution for non-CV local dofs
+     * \note With a rotational extrusion in 2D, the radial momentum balance contains additional
+     *       source terms from the cylindrical coordinates, see \cite Ferziger2020 (Chapter 9.9, Eq. (9.81)).
      *
      * \param residual The element residual vector to add to
      * \param problem The problem to solve
@@ -135,6 +137,11 @@ public:
                 // add gravity term rho*g (note that gravity might be zero in case it's disabled in the problem)
                 auto source = problem.source(elemDisc, elemVars, ipData);
                 source.axpy(density, problem.gravity());
+
+                if constexpr (FluxTerms::isAxisymmetric)
+                    source[Extrusion::radialAxis] += FluxTerms::axisymmetricRadialSourceTerm(
+                        problem, element, elemDisc, ipData, FluxTerms::velocity(elemDisc, elemVars, ipCache)
+                    );
 
                 const auto pressureFluxTerm = FluxTerms::pressureFluxTerm(problem, element, elemDisc, ipData);
 
