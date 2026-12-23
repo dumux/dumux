@@ -80,4 +80,7 @@ function(add_annulus_momentum_newinterface_test _name _typetag _l2order _h1order
                             --check "H1(v) mean ${_h1order}")
 endfunction()
 
+add_annulus_momentum_newinterface_test(pq1bubble AnnulusFlowPQ1Bubble 1.9 0.95)
+# the momentum balance of the vertex control volumes limits the L2 error of the hybrid scheme to second order
+add_annulus_momentum_newinterface_test(pq2hybrid AnnulusFlowPQ2Hybrid 1.9 1.9)
 add_annulus_momentum_newinterface_test(pq2fe AnnulusFlowPQ2FE 2.9 1.9)

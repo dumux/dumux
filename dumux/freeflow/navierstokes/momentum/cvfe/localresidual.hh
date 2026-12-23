@@ -206,14 +206,13 @@ public:
      * \param elemDisc The finite-volume geometry of the element
      * \param elemVars The variables for all local dofs of the element
      * \param scv The sub control volume
-     *
+     * \note With a rotational extrusion in 2D, the radial momentum balance contains additional
+     *       source terms from the cylindrical coordinates, see \cite Ferziger2020 (Chapter 9.9, Eq. (9.81)).
      */
     NumEqVector sourceIntegral(const ElementDiscretization& elemDisc,
                                const ElementVariables& elemVars,
                                const SubControlVolume& scv) const
     {
-        static_assert(!(dim == 2 && isRotationalExtrusion<Extrusion>), "Rotational extrusion source terms are not implemented for integral interface.");
-
         const auto& problem = this->asImp().problem();
 
         NumEqVector source(0.0);
@@ -221,6 +220,11 @@ public:
         {
             source += qpData.weight() * (problem.source(elemDisc, elemVars, qpData.ipData())
                                         + problem.density(elemDisc.element(), elemDisc, qpData.ipData()) * problem.gravity());
+
+            if constexpr (FluxTerms::isAxisymmetric)
+                source[Extrusion::radialAxis] += qpData.weight() * FluxTerms::axisymmetricRadialSourceTerm(
+                    problem, elemDisc.element(), elemDisc, qpData.ipData(), interpolateVelocity_(elemDisc, elemVars, qpData.ipData())
+                );
         }
 
         source *= elemVars[scv].extrusionFactor();
@@ -360,6 +364,21 @@ public:
         );
     }
 
+private:
+    //! Interpolate the velocity to an arbitrary point in the element, for which no cache is available
+    template<class IpData>
+    GlobalPosition interpolateVelocity_(const ElementDiscretization& elemDisc,
+                                        const ElementVariables& elemVars,
+                                        const IpData& ipData) const
+    {
+        using ShapeData = FEInterpolationPointData<GlobalPosition, LocalBasis>;
+        const ShapeData shapeData(elemDisc.elementGeometry(), ipData.local(), ipData.global(), elemDisc.feLocalBasis());
+
+        GlobalPosition velocity(0.0);
+        for (const auto& localDof : localDofs(elemDisc))
+            velocity.axpy(shapeData.shapeValue(localDof.index())[0], elemVars[localDof.index()].velocity());
+        return velocity;
+    }
 };
 
 } // end namespace Dumux
