@@ -176,7 +176,7 @@ public:
      */
     template<std::size_t i>
     bool isCoupledElement(Dune::index_constant<i>, std::size_t eIdx) const
-    { return static_cast<bool>(stencils_[i].count(eIdx)); }
+    { return stencils_[i].contains(eIdx); }
 
     /*!
      * \brief If the boundary entity is on a coupling boundary

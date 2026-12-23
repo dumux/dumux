@@ -245,7 +245,7 @@ public:
     bool isCoupledElement(Dune::index_constant<i>, std::size_t eIdx) const
     {
         if constexpr (i == CouplingManager::porousMediumIndex)
-            return static_cast<bool>(stencils_[i].count(eIdx));
+            return stencils_[i].contains(eIdx);
         else
             return isCoupledFFElement_[eIdx];
     }
@@ -269,7 +269,7 @@ public:
      */
     bool isCoupledLateralScvf(Dune::index_constant<CouplingManager::freeFlowMomentumIndex> domainI,
                               const SubControlVolumeFace<CouplingManager::freeFlowMomentumIndex>& scvf) const
-    { return isCoupledLateralScvf_.count(scvf.index()); }
+    { return isCoupledLateralScvf_.contains(scvf.index()); }
 
     /*!
      * \brief If the boundary entity is on a coupling boundary

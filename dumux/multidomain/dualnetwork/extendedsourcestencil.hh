@@ -165,7 +165,7 @@ private:
         if constexpr (domainId == voidDomainIdx)
         {
             const auto voidElementIdx = couplingManager.problem(voidDomainIdx).gridGeometry().elementMapper().index(element);
-            if (sourceStencils_.count(voidElementIdx))
+            if (sourceStencils_.contains(voidElementIdx))
                 return sourceStencils_.at(voidElementIdx);
         }
 

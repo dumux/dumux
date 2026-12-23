@@ -199,7 +199,7 @@ public:
         static_assert(i != j, "A domain cannot be coupled to itself!");
 
         const auto eIdx = gridDiscretization(this->problem(domainI)).elementMapper().index(element);
-        if (couplingStencils(domainI).count(eIdx))
+        if (couplingStencils(domainI).contains(eIdx))
             return couplingStencils(domainI).at(eIdx);
         else
             return emptyStencil(domainI);

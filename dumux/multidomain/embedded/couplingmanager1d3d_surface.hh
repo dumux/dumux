@@ -339,16 +339,12 @@ public:
             if constexpr (isCVFE<bulkIdx>())
             {
                 const auto& indices = this->elementDofIndices(bulkIdx, stencil.first);
-                stencil.second.erase(std::remove_if(stencil.second.begin(), stencil.second.end(),
-                                                   [&](auto i){ return std::find(indices.begin(), indices.end(), i) != indices.end(); }),
-                                     stencil.second.end());
+                std::erase_if(stencil.second, [&](auto i){ return std::ranges::find(indices, i) != indices.end(); });
             }
             // remove the own element (cell-centered)
             else
             {
-                stencil.second.erase(std::remove_if(stencil.second.begin(), stencil.second.end(),
-                                                   [&](auto i){ return i == stencil.first; }),
-                                     stencil.second.end());
+                std::erase(stencil.second, stencil.first);
             }
         }
 

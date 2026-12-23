@@ -14,9 +14,9 @@
 
 #include <sstream>
 #include <ostream>
+#include <string>
 #include <type_traits>
 #include <dune/common/classname.hh>
-#include <dumux/common/typetraits/isvalid.hh>
 
 namespace Dumux::Utility {
 
@@ -34,33 +34,24 @@ template<class T1, class T2>
 inline constexpr bool operator==(Tag<T1>, Tag<T2>)
 { return std::is_same_v<T1, T2>; }
 
-template<class T1, class T2>
-inline constexpr bool operator!=(Tag<T1>, Tag<T2>)
-{ return !std::is_same_v<T1, T2>; }
-
-namespace Detail {
-// cppcheck-suppress internalAstError
-constexpr auto hasName = isValid([](auto&& t) -> decltype(t.name(), void()) {});
-} // end namespace Detail
-
-//! Return the class name of the tagged type calling t.name()
-template<class T, std::enable_if_t<std::is_base_of_v<Tag<T>, T>, int> = 0>
-auto operator<<(std::ostream& os, const T& t)
--> std::enable_if_t<decltype(Detail::hasName(t))::value, std::ostream&>
-{ os << t.name(); return os; }
-
-//! Return the class name of the tagged type calling Dune::className if t.name() doesn't exist
-template<class T, std::enable_if_t<std::is_base_of_v<Tag<T>, T>, int> = 0>
-auto operator<<(std::ostream& os, const T& t)
--> std::enable_if_t<!decltype(Detail::hasName(t))::value, std::ostream&>
+//! Write the class name of the tagged type: t.name() if it exists, otherwise Dune::className without namespaces
+template<class T>
+    requires std::is_base_of_v<Tag<T>, T>
+std::ostream& operator<<(std::ostream& os, const T& t)
 {
-    const auto fullName = Dune::className<T>();
+    if constexpr (requires { t.name(); })
+        os << t.name();
+    else
+    {
+        const auto fullName = Dune::className<T>();
 
-    // strip all namespace qualifiers
-    const auto pos = fullName.rfind("::");
-    const auto name = pos != std::string::npos ? fullName.substr(pos+2) : fullName;
+        // strip all namespace qualifiers
+        const auto pos = fullName.rfind("::");
+        const auto name = pos != std::string::npos ? fullName.substr(pos+2) : fullName;
 
-    os << name;
+        os << name;
+    }
+
     return os;
 }
 

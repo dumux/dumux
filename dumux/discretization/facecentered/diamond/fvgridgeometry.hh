@@ -181,7 +181,7 @@ public:
 
     //! If a d.o.f. is on a periodic boundary
     bool dofOnPeriodicBoundary(GridIndexType dofIdx) const
-    { return periodicFaceMap_.count(dofIdx); }
+    { return periodicFaceMap_.contains(dofIdx); }
 
     //! The index of the d.o.f. on the other side of the periodic boundary
     [[deprecated("Will be removed after release 3.11. Use periodicallyMappedDofs, returning a range of dofs")]]

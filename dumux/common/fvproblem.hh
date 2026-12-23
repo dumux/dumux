@@ -422,7 +422,7 @@ public:
         NumEqVector source(0);
         auto scvIdx = scv.indexInElement();
         auto key = std::make_pair(gridGeometry_->elementMapper().index(element), scvIdx);
-        if (pointSourceMap_.count(key))
+        if (pointSourceMap_.contains(key))
         {
             // Add the contributions to the dof source values
             // We divide by the volume. In the local residual this will be multiplied with the same

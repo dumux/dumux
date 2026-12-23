@@ -13,6 +13,7 @@
 #define DUMUX_FREEFLOW_SPATIAL_PARAMS_HH
 
 #include <dumux/common/fvspatialparams.hh>
+#include <dumux/common/typetraits/isvalid.hh>
 
 namespace Dumux {
 

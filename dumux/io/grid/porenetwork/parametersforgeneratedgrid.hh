@@ -325,7 +325,7 @@ private:
 
                 if (splitEntry.size() != 2)
                     DUNE_THROW(Dumux::ParameterException, errorMessage);
-                if (!labels.count(location))
+                if (!labels.contains(location))
                     DUNE_THROW(Dumux::ParameterException, errorMessage);
                 else
                     boundaryFaceMarker[labels.at(location)] = value;

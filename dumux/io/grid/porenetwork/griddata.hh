@@ -223,7 +223,7 @@ public:
     {
         // make sure the string is present in the map, throw a Dumux exception otherwise (and not a std one)
         // the [] operator can't be used here due to const correctness
-        if (static_cast<bool>(parameterIndex_.count(paramName)))
+        if (parameterIndex_.contains(paramName))
             return parameterIndex_.at(paramName);
         else
         {
@@ -374,7 +374,7 @@ private:
             for (std::string line; std::getline(gridFile, line); )
             {
                 // handle Windows file endings (if any)
-                line.erase( std::remove(line.begin(), line.end(), '\r'), line.end() );
+                std::erase(line, '\r');
 
                 // extract parameter names
                 if (line.find(entity + " parameters:", 0) != std::string::npos)

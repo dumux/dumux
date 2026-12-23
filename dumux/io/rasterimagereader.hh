@@ -64,7 +64,7 @@ public:
 
         const std::string& magicNumber = std::string(firstLineTokes[0]);
 
-        if (!format.count(magicNumber))
+        if (!format.contains(magicNumber))
             DUNE_THROW(Dune::IOError, magicNumber << " is not a valid magic number for the Netpbm format");
 
         return format.at(magicNumber);
@@ -328,7 +328,7 @@ private:
             std::getline(infile, inputLine);
             if (!isComment_(inputLine))
             {
-                inputLine.erase(std::remove_if(inputLine.begin(), inputLine.end(), [](unsigned char c){ return std::isspace(c); }), inputLine.end());
+                std::erase_if(inputLine, [](unsigned char c){ return std::isspace(c); });
                 if (!inputLine.empty())
                 {
                     for (const auto& value : inputLine)

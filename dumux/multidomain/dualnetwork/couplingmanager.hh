@@ -279,7 +279,7 @@ public:
 
         const auto& stencils = getStencils();
 
-        return (stencils.count(eIdx)) ? stencils.at(eIdx) : emptyStencil_;
+        return (stencils.contains(eIdx)) ? stencils.at(eIdx) : emptyStencil_;
     }
 
     /*!
