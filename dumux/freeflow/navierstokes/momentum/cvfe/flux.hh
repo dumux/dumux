@@ -26,6 +26,33 @@
 
 #include <dumux/discretization/extrusion.hh>
 
+namespace Dumux::Detail {
+
+/*!
+ * \ingroup NavierStokesModel
+ * \brief The divergence of the velocity at an interpolation point. In the meridian plane of an axisymmetric
+ *        problem, it contains the hoop strain rate \f$ u_r/r \f$ in addition to the trace of the velocity gradient.
+ *
+ * \param velocityGradient The velocity gradient at the interpolation point
+ * \param velocity The velocity at the interpolation point
+ * \param globalPos The position of the interpolation point, which must not lie on the rotation axis
+ */
+template<class GridDiscretization, class Tensor, class Velocity, class GlobalPosition>
+auto navierStokesVelocityDivergence(const Tensor& velocityGradient,
+                                    const Velocity& velocity,
+                                    const GlobalPosition& globalPos)
+{
+    auto divergence = trace(velocityGradient);
+
+    using Extrusion = Extrusion_t<GridDiscretization>;
+    if constexpr (GridDiscretization::GridView::dimension == 2 && isRotationalExtrusion<Extrusion>)
+        divergence += velocity[Extrusion::radialAxis]/globalPos[Extrusion::radialAxis];
+
+    return divergence;
+}
+
+} // end namespace Dumux::Detail
+
 namespace Dumux {
 
 /*!
@@ -197,7 +224,14 @@ public:
 
         static const bool enableDilatationTerm = getParamFromGroup<bool>(context.problem().paramGroup(), "FreeFlow.EnableDilatationTerm", false);
         if (enableDilatationTerm)
-            diffusiveFlux += 2.0/3.0 * mu * trace(gradV) * scvf.unitOuterNormal();
+        {
+            NumEqVector v(0.0);
+            for (const auto& localDof : localDofs(elemDisc))
+                v.axpy(fluxVarCache.shapeValues()[localDof.index()][0], elemVars[localDof.index()].velocity());
+
+            const auto divergence = Detail::navierStokesVelocityDivergence<GridGeometry>(gradV, v, fluxVarCache.ipData().global());
+            diffusiveFlux += 2.0/3.0 * mu * divergence * scvf.unitOuterNormal();
+        }
 
         diffusiveFlux *= Extrusion::area(elemDisc, scvf) * elemVars[elemDisc.scv(scvf.insideScvIdx())].extrusionFactor();
         return diffusiveFlux;
@@ -247,10 +281,14 @@ class CVFENavierStokesMomentumFluxAtIp
     using Element = typename GridView::template Codim<0>::Entity;
     using GlobalPosition = typename Element::Geometry::GlobalCoordinate;
     using ElementDiscretization = typename GridDiscretization::LocalView;
+    using Extrusion = Extrusion_t<GridDiscretization>;
 
     static constexpr int dimWorld = GridView::dimensionworld;
 
 public:
+    //! If the grid is the meridian plane of an axisymmetric (torsion-free) problem
+    static constexpr bool isAxisymmetric = GridView::dimension == 2 && isRotationalExtrusion<Extrusion>;
+
     using Tensor = Dune::FieldMatrix<Scalar, dimWorld, dimWorld>;
     using PressureTensor = Dune::ScaledIdentityMatrix<Scalar, dimWorld>;
 
@@ -372,7 +410,9 @@ public:
 
         if (enableDilatationTerm)
         {
-            const Scalar dilatation = 2.0/3.0 * mu * trace(gradV);
+            const Scalar dilatation = 2.0/3.0 * mu * Dumux::Detail::navierStokesVelocityDivergence<GridDiscretization>(
+                gradV, velocity(elemDisc, elemVars, ipCache), ipData.global()
+            );
             for (int dir = 0; dir < dimWorld; ++dir)
                 fluxTerm[dir][dir] += dilatation;
         }
@@ -422,6 +462,49 @@ public:
             fluxTerm[i].axpy(momentum[i], velocity);
 
         return fluxTerm;
+    }
+
+    /*!
+     * \brief Returns the additional source term of the radial momentum balance of axisymmetric problems
+     *        at an interpolation point, see \cite Ferziger2020 (Chapter 9.9, Eq. (9.81))
+     *
+     * The divergence of the momentum flux in cylindrical coordinates contains the hoop component of the stress
+     * divided by the radius \f$ r \f$, which yields the source term \f$ (p - p_\mathrm{ref})/r - 2\mu u_r/r^2 \f$
+     * (\f$ \mu u_r/r^2 \f$ for the unsymmetrized velocity gradient), and with the dilatation term additionally
+     * \f$ \frac{2}{3}\mu(\nabla\cdot\mathbf{u})/r \f$.
+     *
+     * \param problem The problem
+     * \param element The element
+     * \param elemDisc The element discretization
+     * \param ipData The interpolation point data
+     * \param velocity The velocity at the interpolation point
+     * \param velocityGradient The velocity gradient at the interpolation point
+     * \note The interpolation point must not lie on the rotation axis.
+     */
+    template<class Problem, Concept::IpData IpData>
+        requires (isAxisymmetric)
+    static Scalar axisymmetricRadialSourceTerm(const Problem& problem,
+                                               const Element& element,
+                                               const ElementDiscretization& elemDisc,
+                                               const IpData& ipData,
+                                               const GlobalPosition& velocity,
+                                               const Tensor& velocityGradient)
+    {
+        static const bool enableUnsymmetrizedVelocityGradient
+            = getParamFromGroup<bool>(problem.paramGroup(), "FreeFlow.EnableUnsymmetrizedVelocityGradient", false);
+        static const bool enableDilatationTerm
+            = getParamFromGroup<bool>(problem.paramGroup(), "FreeFlow.EnableDilatationTerm", false);
+        const Scalar hoopStressFactor = enableUnsymmetrizedVelocityGradient ? 1.0 : 2.0;
+
+        const Scalar r = ipData.global()[Extrusion::radialAxis];
+        Scalar viscousHoopStress = hoopStressFactor*velocity[Extrusion::radialAxis]/r;
+        if (enableDilatationTerm)
+            viscousHoopStress -= 2.0/3.0*Dumux::Detail::navierStokesVelocityDivergence<GridDiscretization>(
+                velocityGradient, velocity, ipData.global()
+            );
+        viscousHoopStress *= problem.effectiveViscosity(element, elemDisc, ipData);
+
+        return (problem.pressure(element, elemDisc, ipData) - problem.referencePressure() - viscousHoopStress)/r;
     }
 };
 

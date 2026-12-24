@@ -17,6 +17,7 @@
 #include <dumux/common/parameters.hh>
 #include <dune/common/fmatrix.hh>
 #include <dumux/common/typetraits/problem.hh>
+#include <dumux/discretization/extrusion.hh>
 #include <dumux/discretization/facecentered/staggered/elementboundarytypes.hh>
 #include <dumux/io/grid/periodicgridtraits.hh>
 
@@ -109,6 +110,34 @@ public:
         }
 
         return gradient;
+    }
+
+    /*!
+     * \brief Returns the divergence of the velocity at the element center. In the meridian plane of an axisymmetric
+     *        problem, it contains the hoop strain rate \f$ u_r/r \f$ in addition to the in-axis velocity gradients.
+     */
+    template<class FVElementGeometry, class ElemVolVars>
+    static auto velocityDivergence(const FVElementGeometry& fvGeometry,
+                                   const ElemVolVars& elemVolVars)
+    {
+        using GridGeometry = typename FVElementGeometry::GridGeometry;
+        using Scalar = typename GridGeometry::GlobalCoordinate::value_type;
+        using Extrusion = Extrusion_t<GridGeometry>;
+
+        // both scvs of an axis contribute one half
+        Scalar divergence = 0.0;
+        for (const auto& scv : scvs(fvGeometry))
+        {
+            const auto& frontalScvf = *(scvfs(fvGeometry, scv).begin());
+            assert(frontalScvf.isFrontal() && !frontalScvf.boundary());
+            divergence += 0.5*velocityGradII(fvGeometry, frontalScvf, elemVolVars);
+
+            if constexpr (GridGeometry::GridView::dimension == 2 && isRotationalExtrusion<Extrusion>)
+                if (scv.dofAxis() == Extrusion::radialAxis)
+                    divergence += 0.5*elemVolVars[scv].velocity()/frontalScvf.ipGlobal()[Extrusion::radialAxis];
+        }
+
+        return divergence;
     }
 
     /*!

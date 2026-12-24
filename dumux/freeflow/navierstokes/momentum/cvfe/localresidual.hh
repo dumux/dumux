@@ -12,6 +12,8 @@
 #ifndef DUMUX_NAVIERSTOKES_MOMENTUM_CVFE_LOCAL_RESIDUAL_HH
 #define DUMUX_NAVIERSTOKES_MOMENTUM_CVFE_LOCAL_RESIDUAL_HH
 
+#include <utility>
+
 #include <dune/common/hybridutilities.hh>
 #include <dune/geometry/quadraturerules.hh>
 
@@ -193,7 +195,19 @@ public:
             // Pressure term (needed because we incorporate pressure in terms of a surface integral).
             // grad(p) becomes div(pI) + (p/r)*n_r in cylindrical coordinates. The second term
             // is new with respect to Cartesian coordinates and handled below as a source term.
-            source[Extrusion::radialAxis] += problem.pressure(element, elemDisc, data)/r;
+            // The pressure is relative to the same reference pressure as in the surface integral.
+            source[Extrusion::radialAxis] += (problem.pressure(element, elemDisc, data) - problem.referencePressure())/r;
+
+            // the dilatation term is isotropic and enters the hoop stress in the same way as the pressure
+            static const bool enableDilatationTerm
+                = getParamFromGroup<bool>(problem.paramGroup(), "FreeFlow.EnableDilatationTerm", false);
+            if (enableDilatationTerm)
+            {
+                const auto [velocity, velocityGradient]
+                    = interpolateVelocityAndGradient_(elemDisc, elemVars, ipData(elemDisc, scv.center()));
+                source[Extrusion::radialAxis] += 2.0/3.0*problem.effectiveViscosity(element, elemDisc, data)
+                    * Detail::navierStokesVelocityDivergence<GridGeometry>(velocityGradient, velocity, scv.center())/r;
+            }
         }
 
         return source;
@@ -205,14 +219,13 @@ public:
      * \param elemDisc The finite-volume geometry of the element
      * \param elemVars The variables for all local dofs of the element
      * \param scv The sub control volume
-     *
+     * \note With a rotational extrusion in 2D, the radial momentum balance contains additional
+     *       source terms from the cylindrical coordinates, see \cite Ferziger2020 (Chapter 9.9, Eq. (9.81)).
      */
     NumEqVector sourceIntegral(const ElementDiscretization& elemDisc,
                                const ElementVariables& elemVars,
                                const SubControlVolume& scv) const
     {
-        static_assert(!(dim == 2 && isRotationalExtrusion<Extrusion>), "Rotational extrusion source terms are not implemented for integral interface.");
-
         const auto& problem = this->asImp().problem();
 
         NumEqVector source(0.0);
@@ -220,6 +233,14 @@ public:
         {
             source += qpData.weight() * (problem.source(elemDisc, elemVars, qpData.ipData())
                                         + problem.density(elemDisc.element(), elemDisc, qpData.ipData()) * problem.gravity());
+
+            if constexpr (FluxTerms::isAxisymmetric)
+            {
+                const auto [velocity, velocityGradient] = interpolateVelocityAndGradient_(elemDisc, elemVars, qpData.ipData());
+                source[Extrusion::radialAxis] += qpData.weight() * FluxTerms::axisymmetricRadialSourceTerm(
+                    problem, elemDisc.element(), elemDisc, qpData.ipData(), velocity, velocityGradient
+                );
+            }
         }
 
         source *= elemVars[scv].extrusionFactor();
@@ -359,6 +380,27 @@ public:
         );
     }
 
+private:
+    //! Evaluate the velocity and its gradient at an arbitrary point in the element, for which no cache is available
+    template<class IpData>
+    auto interpolateVelocityAndGradient_(const ElementDiscretization& elemDisc,
+                                         const ElementVariables& elemVars,
+                                         const IpData& ipData) const
+    {
+        using ShapeData = FEInterpolationPointData<GlobalPosition, LocalBasis>;
+        const ShapeData shapeData(elemDisc.elementGeometry(), ipData.local(), ipData.global(), elemDisc.feLocalBasis());
+
+        GlobalPosition velocity(0.0);
+        typename FluxTerms::Tensor gradient(0.0);
+        for (const auto& localDof : localDofs(elemDisc))
+        {
+            const auto& dofVelocity = elemVars[localDof.index()].velocity();
+            velocity.axpy(shapeData.shapeValue(localDof.index())[0], dofVelocity);
+            for (int dir = 0; dir < GridView::dimensionworld; ++dir)
+                gradient[dir].axpy(dofVelocity[dir], shapeData.gradN(localDof.index()));
+        }
+        return std::make_pair(velocity, gradient);
+    }
 };
 
 } // end namespace Dumux

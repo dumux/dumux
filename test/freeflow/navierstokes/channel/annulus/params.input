@@ -7,6 +7,7 @@ Cells1 = 10
 [Problem]
 Name = test_ff_navierstokes_channel_annulus
 SourceStrength = 1.0
+ExpansionRate = 0.0
 ReferencePressure = 1.0
 EnableGravity = false
 EnableInertiaTerms = true

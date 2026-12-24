@@ -49,8 +49,8 @@ public:
     using Variables = Experimental::Variables<SolutionVector>;
     using StageParams = Experimental::MultiStageParams<Scalar>;
 
-    //! Solves du/dt = lambda*u + exp(t). The default lambda=0 reduces to du/dt = exp(t).
-    explicit ScalarAssembler(Scalar lambda = 0.0) : lambda_(lambda) {}
+    //! Solves du/dt = (lambda*u + exp(t/T))/T with the time scale T. The defaults lambda=0, T=1 reduce to du/dt = exp(t).
+    explicit ScalarAssembler(Scalar lambda = 0.0, Scalar timeScale = 1.0) : lambda_(lambda), timeScale_(timeScale) {}
 
     void setLinearSystem() {}
     JacobianMatrix& jacobian() { return jac_; }
@@ -81,8 +81,8 @@ public:
     void assembleJacobianAndResidual(const Variables& vars)
     {
         assembleResidual(vars);
-        // d(spatial residual)/du = -lambda_, weighted by the diagonal stage coefficient beta_ii*dt
-        jac_ = 1.0 - lambda_*stageParams_->spatialWeight(stageParams_->size() - 1);
+        // d(spatial residual)/du = -lambda_/T, weighted by the diagonal stage coefficient beta_ii*dt
+        jac_ = 1.0 - lambda_/timeScale_*stageParams_->spatialWeight(stageParams_->size() - 1);
     }
 
     void prepareStage(Variables& variables,
@@ -144,10 +144,11 @@ private:
     {
         using std::exp;
         temporal = variables.dofs();
-        spatial = -(lambda_*variables.dofs() + exp(variables.timeLevel().current()));
+        spatial = -(lambda_*variables.dofs() + exp(variables.timeLevel().current()/timeScale_))/timeScale_;
     }
 
     Scalar lambda_;
+    Scalar timeScale_;
     ResidualType res_;
     JacobianMatrix jac_;
     std::vector<ResidualType> spatialResiduals_;
@@ -451,6 +452,33 @@ int main(int argc, char* argv[])
     std::ofstream output(outputFile);
     output << std::setw(2) << out << std::endl;
     std::cout << "Wrote convergence data to " << outputFile << std::endl;
+
+    // the discrete solution does not depend on the unit of time: ten steps of 0.1 T on [0, T]
+    const auto integrateScaled = [&] (const auto& method, const Scalar timeScale)
+    {
+        auto scaledAssembler = std::make_shared<Assembler>(lambda, timeScale);
+        auto scaledNewtonSolver = std::make_shared<NewtonSolver>(scaledAssembler, linearSolver);
+        Experimental::MultiStageTimeStepper<NewtonSolver> timeStepper(scaledNewtonSolver, method);
+
+        SolutionVector x = 0.0;
+        Variables vars(x);
+        for (int step = 0; step < 10; ++step)
+            timeStepper.step(vars, 0.1*step*timeScale, 0.1*timeScale);
+
+        return vars.dofs();
+    };
+
+    for (const auto& info : allMethods)
+    {
+        using std::abs;
+        const auto reference = integrateScaled(info.method, 1.0);
+        const auto scaled = integrateScaled(info.method, 1e-9);
+        std::cout << "-- Time scale 1e-9 for " << info.method->name() << ": "
+                  << Fmt::format("{:.12e} (time scale 1: {:.12e})", scaled, reference) << std::endl;
+        if (abs(scaled - reference) > 1e-10*abs(reference))
+            DUNE_THROW(Dune::InvalidStateException,
+                       "The solution depends on the unit of time for " + info.method->name());
+    }
 
     return 0;
 }

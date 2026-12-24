@@ -1,0 +1,19 @@
+[Grid]
+UpperRight = 1 1
+Cells = 8 8
+
+[Problem]
+Name = test_ff_stokes_axisymmetric_momentum
+ReferencePressure = 100
+EnableGravity = false
+EnableInertiaTerms = false
+
+[FreeFlow]
+EnableUnsymmetrizedVelocityGradient = false
+
+[Component]
+LiquidKinematicViscosity = 1
+LiquidDensity = 1
+
+[Assembly]
+NumericDifference.BaseEpsilon = 1e-3
