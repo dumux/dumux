@@ -18,6 +18,7 @@
 #include <dumux/discretization/extrusion.hh>
 #include <dumux/discretization/method.hh>
 #include <dumux/assembly/fclocalresidual.hh>
+#include <dumux/freeflow/navierstokes/momentum/fcstaggered/velocitygradients.hh>
 #include <dune/common/hybridutilities.hh>
 
 namespace Dumux {
@@ -127,6 +128,13 @@ public:
                  // is new with respect to Cartesian coordinates and handled below as a source term.
                  // The pressure is relative to the same reference pressure as in the surface integral.
                 source += (problem.pressure(element, fvGeometry, scvf) - problem.referencePressure(element, fvGeometry, scvf))/r;
+
+                // the dilatation term is isotropic and enters the hoop stress in the same way as the pressure
+                static const bool enableDilatationTerm
+                    = getParamFromGroup<bool>(problem.paramGroup(), "FreeFlow.EnableDilatationTerm", false);
+                if (enableDilatationTerm)
+                    source += 2.0/3.0*problem.effectiveViscosity(element, fvGeometry, scvf)
+                        * FCStaggeredVelocityGradients::velocityDivergence(fvGeometry, elemVolVars)/r;
             }
         }
 

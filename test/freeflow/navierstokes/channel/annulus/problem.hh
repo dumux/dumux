@@ -26,7 +26,9 @@ namespace Dumux {
  *
  * The velocity \f$ u_r = A/r \f$ is divergence-free and irrotational, so its viscous force vanishes
  * and the pressure follows from the inertia alone, \f$ p = p_0 - \rho A^2/(2 r^2) \f$. Both cylinders
- * prescribe the velocity, the planes normal to the axis are planes of symmetry.
+ * prescribe the velocity, the planes normal to the axis are planes of symmetry. Without inertia, a uniform
+ * mass source \f$ \rho E \f$ adds the velocity \f$ E r/2 \f$ with the uniform divergence \f$ E \f$, which leaves
+ * the pressure unchanged.
  */
 template <class TypeTag, class BaseProblem>
 class AnnulusTestProblem : public BaseProblem
@@ -45,6 +47,7 @@ class AnnulusTestProblem : public BaseProblem
     using DirichletValues = typename ParentType::DirichletValues;
     using BoundaryFluxes = typename ParentType::BoundaryFluxes;
     using BoundaryTypes = typename ParentType::BoundaryTypes;
+    using Sources = typename ParentType::Sources;
     using CouplingManager = GetPropType<TypeTag, Properties::CouplingManager>;
 
 public:
@@ -54,10 +57,22 @@ public:
     : ParentType(gridGeometry, couplingManager)
     {
         sourceStrength_ = getParam<Scalar>("Problem.SourceStrength");
+        expansionRate_ = getParam<Scalar>("Problem.ExpansionRate");
         referencePressure_ = getParam<Scalar>("Problem.ReferencePressure");
         density_ = getParam<Scalar>("Component.LiquidDensity");
         enableInertiaTerms_ = getParam<bool>("Problem.EnableInertiaTerms");
         eps_ = 1e-7*(this->gridGeometry().bBoxMax()[0] - this->gridGeometry().bBoxMin()[0]);
+
+        if (enableInertiaTerms_ && expansionRate_ != 0.0)
+            DUNE_THROW(Dune::InvalidStateException, "The analytical solution with expansion is only valid without inertia");
+    }
+
+    Sources sourceAtPos(const GlobalPosition& globalPos) const
+    {
+        Sources source(0.0);
+        if constexpr (!ParentType::isMomentumProblem())
+            source[Indices::conti0EqIdx] = density_*expansionRate_;
+        return source;
     }
 
     BoundaryTypes boundaryTypesAtPos(const GlobalPosition& globalPos) const
@@ -116,7 +131,7 @@ public:
         const auto r = globalPos[0];
 
         if constexpr (ParentType::isMomentumProblem())
-            values[Indices::velocityXIdx] = sourceStrength_/r;
+            values[Indices::velocityXIdx] = sourceStrength_/r + 0.5*expansionRate_*r;
         else
         {
             values[Indices::pressureIdx] = referencePressure_;
@@ -156,6 +171,7 @@ private:
     }
 
     Scalar sourceStrength_;
+    Scalar expansionRate_;
     Scalar referencePressure_;
     Scalar density_;
     bool enableInertiaTerms_;
