@@ -26,10 +26,11 @@ namespace Dumux {
  *
  * The meridian plane has the radius \f$ r \f$ as x-coordinate and the axial coordinate \f$ z \f$ as y-coordinate, and
  * does not contain the rotation axis, \f$ R_i \le r \le R_o \f$. The pressure \f$ p = p_L + G (L - z) \f$ drives the
- * annular Poiseuille flow, and the cylinders let the fluid pass in radial direction with source strength \f$ A \f$,
- * \f[ u_z = \frac{G}{4\mu} \left( R_o^2 - r^2 + (R_o^2 - R_i^2) \frac{\ln(r/R_o)}{\ln(R_o/R_i)} \right), \quad u_r = \frac{A}{r}. \f]
- * The radial velocity is divergence-free and its viscous force vanishes, as the meridian-plane part and the hoop
- * stress cancel. The outlet pressure \f$ p_L \f$ has no influence on the velocity.
+ * annular Poiseuille flow, and the cylinders let the fluid pass in radial direction with source strength \f$ A \f$
+ * and expansion rate \f$ E \f$,
+ * \f[ u_z = \frac{G}{4\mu} \left( R_o^2 - r^2 + (R_o^2 - R_i^2) \frac{\ln(r/R_o)}{\ln(R_o/R_i)} \right), \quad u_r = \frac{A}{r} + \frac{E r}{2}. \f]
+ * The divergence of the velocity is \f$ E \f$. The viscous force of the radial velocity vanishes, as the meridian-plane
+ * part and the hoop stress cancel, also for the dilatation term. The outlet pressure \f$ p_L \f$ has no influence on the velocity.
  */
 template<class Scalar>
 class AnnulusMomentumSolution
@@ -47,7 +48,9 @@ public:
         pressureGradient_ = getParam<Scalar>("Problem.PressureGradient");
         outletPressure_ = getParam<Scalar>("Problem.OutletPressure");
         sourceStrength_ = getParam<Scalar>("Problem.SourceStrength");
+        expansionRate_ = getParam<Scalar>("Problem.ExpansionRate");
         enableUnsymmetrizedVelocityGradient_ = getParam<bool>("FreeFlow.EnableUnsymmetrizedVelocityGradient", false);
+        enableDilatationTerm_ = getParam<bool>("FreeFlow.EnableDilatationTerm", false);
         rho_ = getParam<Scalar>("Component.LiquidDensity");
         mu_ = getParam<Scalar>("Component.LiquidKinematicViscosity")*rho_;
     }
@@ -59,7 +62,7 @@ public:
         const auto Ri2 = innerRadius_*innerRadius_;
         const auto Ro2 = outerRadius_*outerRadius_;
         return {
-            sourceStrength_/r,
+            sourceStrength_/r + 0.5*expansionRate_*r,
             pressureGradient_/(4.0*mu_)*(Ro2 - r*r + (Ro2 - Ri2)*log(r/outerRadius_)/log(outerRadius_/innerRadius_))
         };
     }
@@ -71,7 +74,7 @@ public:
         const auto Ri2 = innerRadius_*innerRadius_;
         const auto Ro2 = outerRadius_*outerRadius_;
         Tensor gradV(0.0);
-        gradV[0][0] = -sourceStrength_/(r*r);
+        gradV[0][0] = -sourceStrength_/(r*r) + 0.5*expansionRate_;
         gradV[1][0] = pressureGradient_/(4.0*mu_)*(-2.0*r + (Ro2 - Ri2)/(r*log(outerRadius_/innerRadius_)));
         return gradV;
     }
@@ -94,6 +97,8 @@ public:
         Velocity flux(0.0);
         stress.mv(normal, flux);
         flux.axpy(pressure(pos) - referencePressure(), normal);
+        if (enableDilatationTerm_)
+            flux.axpy(2.0/3.0*mu_*expansionRate_, normal);
         return flux;
     }
 
@@ -105,8 +110,8 @@ public:
 
 private:
     Scalar innerRadius_, outerRadius_, length_;
-    Scalar pressureGradient_, outletPressure_, sourceStrength_, rho_, mu_;
-    bool enableUnsymmetrizedVelocityGradient_;
+    Scalar pressureGradient_, outletPressure_, sourceStrength_, expansionRate_, rho_, mu_;
+    bool enableUnsymmetrizedVelocityGradient_, enableDilatationTerm_;
 };
 
 } // end namespace Dumux

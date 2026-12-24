@@ -29,6 +29,18 @@ function(add_axisymmetric_momentum_test _name _typetag _l2order _h1order)
                             --errors ${_test}_unsymmetrized-errors.csv
                             --check "L2(v) mean ${_l2order}"
                             --check "H1(v) mean ${_h1order}")
+
+    dumux_add_test(NAME ${_test}_dilatation
+                   TARGET ${_test}
+                   LABELS freeflow navierstokes
+                   CMAKE_GUARD HAVE_UMFPACK
+                   COMMAND ${DUMUX_CONVERGENCETEST}
+                   CMD_ARGS --command "${CMAKE_CURRENT_BINARY_DIR}/${_test} params.input -Problem.Name ${_test}_dilatation -FreeFlow.EnableDilatationTerm true"
+                            --levels 0 1 2
+                            --level-args "-Grid.Refinement {}"
+                            --errors ${_test}_dilatation-errors.csv
+                            --check "L2(v) mean ${_l2order}"
+                            --check "H1(v) mean ${_h1order}")
 endfunction()
 
 add_axisymmetric_momentum_test(pq1bubble AxisymmetricStokesPQ1Bubble 1.9 0.95)

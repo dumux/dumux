@@ -140,7 +140,9 @@ public:
 
                 if constexpr (FluxTerms::isAxisymmetric)
                     source[Extrusion::radialAxis] += FluxTerms::axisymmetricRadialSourceTerm(
-                        problem, element, elemDisc, ipData, FluxTerms::velocity(elemDisc, elemVars, ipCache)
+                        problem, element, elemDisc, ipData,
+                        FluxTerms::velocity(elemDisc, elemVars, ipCache),
+                        FluxTerms::velocityGradient(elemDisc, elemVars, ipCache)
                     );
 
                 const auto pressureFluxTerm = FluxTerms::pressureFluxTerm(problem, element, elemDisc, ipData);
